@@ -168,6 +168,17 @@ def test_hostile_nesting_finishes_quickly_with_fallback(tmp_path, flood):
     assert "https://example.org/bad" in render_blocks(note.blocks)
 
 
+@pytest.mark.parametrize("html,expected", [
+    ('<pre><code class="hljs language-python">\nprint(1)\n</code></pre>', "```python\nprint(1)\n```"),
+    ('<pre class="lang-JavaScript">x</pre>', "```js\nx\n```"),
+    ('<pre><code class="language-brainfuck">x</code></pre>', "```\nx\n```"),
+    ('<pre><code class="slang-python">  x\n\n  y</code></pre>', "```\n  x\n\n  y\n```"),
+    ("<pre>x</pre>", "```\nx\n```"),
+])
+def test_code_block_language(html, expected):
+    assert parse_article(f"<main>{html}</main>")[1] == expected
+
+
 def test_moderate_overflow_still_parses():
     _, body = parse_article(
         "<main><p>kept</p>" + "<div>" * 40 + "<h1>x</h1>" * 100 + "</div>" * 40 + "<p>after</main>"

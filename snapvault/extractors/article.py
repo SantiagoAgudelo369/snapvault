@@ -1,3 +1,4 @@
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -209,6 +210,23 @@ def contains_blocks(node):
     )
 
 
+LANGUAGE_CLASS = re.compile(r"(?<!\S)(?:language|lang)-(\S+)")
+LANGUAGE_NAMES = {
+    "javascript": "js", "typescript": "ts", "shell": "sh", "py": "python", "yml": "yaml",
+    "c++": "cpp", "golang": "go", "rs": "rust", "kt": "kotlin",
+}
+
+
+def code_language(node):
+    """Read the language-* class that HTML recommends on <pre> or on the <code> inside it."""
+    for element in (node, *node.children):
+        if isinstance(element, Element) and element.tag in {"pre", "code"}:
+            match = LANGUAGE_CLASS.search((element.attrs.get("class") or "").lower())
+            if match:
+                return LANGUAGE_NAMES.get(match[1], match[1])
+    return ""
+
+
 def blocks(nodes, url):
     result, pending = [], []
 
@@ -229,7 +247,7 @@ def blocks(nodes, url):
             if tag in HEADINGS:
                 result.append(Heading(int(tag[1]), inline(node, url)))
             elif tag == "pre":
-                result.append(CodeBlock(plain(node)))
+                result.append(CodeBlock(plain(node).strip("\r\n"), code_language(node)))
             elif tag == "blockquote":
                 result.append(Quote(blocks(node.children, url)))
             elif tag in {"ul", "ol"}:
