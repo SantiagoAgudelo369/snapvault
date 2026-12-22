@@ -102,6 +102,32 @@ def test_size_error_and_retry(repo):
     assert (repo / "notes/attachments/a1b2c3d4/image.png").read_bytes() == DATA
 
 
+def test_empty_template_fields_leave_no_blank_lines(repo):
+    capture(repo, extra={"text": "First\n\n\n\nSecond"}, remove=("note",))
+    capture(repo, attachment=True, ident="b1b2c3d4", remove=("note", "text"))
+    assert process(repo) == 0
+    text = body_of((repo / "notes/2026-01-01-first.md").read_text())
+    assert text == "\n\n# First\n\nFirst  \n  \n  \n  \nSecond\n"
+    file = body_of((repo / "notes/2026-01-01-image-png.md").read_text())
+    assert file == ("\n\n# image.png\n\n## Files\n\n"
+                    "![image.png](<attachments/b1b2c3d4/image.png>)\n")
+
+
+@pytest.mark.parametrize("extra", [{"note": "   "}, {"text": " \n "}])
+def test_whitespace_only_content_is_still_processed(repo, extra):
+    capture(repo, extra=extra)
+    assert process(repo) == 0
+    note, = (repo / "notes").glob("*.md")
+    assert "\n\n\n" not in body_of(note.read_text()).strip("\n")
+
+
+def test_filled_template_fields_keep_their_layout(repo):
+    capture(repo)
+    assert process(repo) == 0
+    note = body_of((repo / "notes/2026-01-01-hello-world.md").read_text())
+    assert note == "\n\n# Hello: world\n\nRemember this\n\nHello: world\n"
+
+
 def test_size_limit_exact_boundary(repo):
     folder = capture(repo, attachment=True)
     (repo / "snapvault.yml").write_text(f"max_file_mb: {len(DATA) - 1}e-6\n")

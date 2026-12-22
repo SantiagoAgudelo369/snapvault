@@ -67,14 +67,7 @@ warnings: []
 
 # Remember to water the plants.
 
-
-
-
-
-
-
 Remember to water the plants.
-
 ```
 
 ## Set up GitHub and Android
