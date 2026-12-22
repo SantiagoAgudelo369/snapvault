@@ -160,6 +160,35 @@ def test_more_than_five_redirects_fail(tmp_path):
     assert len(http.calls) == 6
 
 
+def test_international_host_names_are_sent_in_ascii(tmp_path):
+    http = Script(redirect("https://\u015fehir.example:8443/yol"), Resp())
+    result = Context(tmp_path, http).get("https://www.M\u00fcller.example/a?b=c")
+    assert [url for url, _ in http.calls] == [
+        "https://www.xn--mller-kva.example/a?b=c", "https://xn--ehir-45a.example:8443/yol",
+    ]
+    assert result.url == "https://xn--ehir-45a.example:8443/yol"
+
+
+def test_international_host_name_reaches_tls_and_host_header_in_ascii(tmp_path, monkeypatch):
+    sent = []
+
+    def send(self, request, **kwargs):
+        sent.append((self.hostname, request.headers["Host"]))
+        raise requests.ConnectionError("stop")
+
+    monkeypatch.setattr("snapvault.models.PinnedAdapter.send", send)
+    context = Context(tmp_path, resolver=resolver_for({"xn--mller-kva.example": ["93.184.216.34"]}))
+    with pytest.raises(requests.ConnectionError):
+        context.get("https://m\u00fcller.example/")
+    assert sent == [("xn--mller-kva.example", "xn--mller-kva.example")]
+
+
+def test_invalid_international_host_name_falls_back(tmp_path):
+    url = "https://\u0301\u0301.example/"
+    note, _ = extract({"kind": "url", "url": url}, Context(tmp_path, Script()))
+    assert note.warnings == ["fetch failed: DNS resolution failed"]
+
+
 def test_redirect_without_location_fails(tmp_path):
     with pytest.raises(FetchError):
         Context(tmp_path, Script(Resp(302))).get("https://example.org/")

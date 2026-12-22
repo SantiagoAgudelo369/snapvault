@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
 
+import idna
 import requests
 from requests.structures import CaseInsensitiveDict
 
@@ -164,6 +165,20 @@ def check_public_url(url, resolver=None):
     return list(dict.fromkeys(addresses))
 
 
+def ascii_host(url):
+    """Convert an international host name to the ASCII form used by TLS and HTTP headers."""
+    parts = urlsplit(url)
+    if not parts.hostname or parts.hostname.isascii():
+        return url
+    userinfo, at, address = parts.netloc.rpartition("@")
+    host, colon, port = address.partition(":")
+    try:
+        host = idna.encode(host, uts46=True).decode("ascii")
+    except idna.IDNAError as exc:
+        raise FetchError(f"Cannot resolve host: {host}") from exc
+    return parts._replace(netloc=userinfo + at + host + colon + port).geturl()
+
+
 def bounded(call, timeout):
     if timeout <= 0:
         raise FetchError("Total time limit exceeded")
@@ -245,6 +260,7 @@ class Context:
     def _get(self, url, text_only=False, **kwargs):
         deadline = self.clock() + self.total_timeout
         params = kwargs.pop("params", None)
+        url = ascii_host(url)
         origin = urlsplit(url)
         if isinstance(self.http, requests.Session) and self.resolver is None:
             raise FetchError("A resolver is required with a requests Session")
@@ -287,7 +303,7 @@ class Context:
                     location = headers.get("Location")
                     if not location:
                         raise FetchError("Redirect without a location")
-                    url, params = urljoin(url, location), None
+                    url, params = ascii_host(urljoin(url, location)), None
                     continue
                 status = getattr(response, "status_code", 200)
                 if 400 <= status <= 599:

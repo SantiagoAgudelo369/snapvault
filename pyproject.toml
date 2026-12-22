@@ -7,7 +7,7 @@ name = "snapvault"
 version = "0.1.0"
 description = "Turn shared captures into Markdown notes in your own repository."
 requires-python = ">=3.11"
-dependencies = ["requests>=2.31", "PyYAML>=6"]
+dependencies = ["requests>=2.31", "PyYAML>=6", "idna>=3"]
 license = {text = "MIT"}
 
 [project.optional-dependencies]
