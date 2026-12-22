@@ -149,6 +149,19 @@ def test_url_encodes_angle_brackets_whitespace_and_controls():
     )
 
 
+@pytest.mark.parametrize("nodes,expected", [
+    ([Strong([Text("Note: ")]), Text("read this")], "**Note:** read this"),
+    ([Text("a"), Emphasis([Text(" b ")]), Text("c")], "a *b* c"),
+    ([Text("a"), Strong([Text(" ")]), Text("b")], "a b"),
+    ([Strong([Text("Note:"), LineBreak()]), Text("next")], "**Note:**  \nnext"),
+    ([Text("see"), Link(" this page ", "https://example.org/"), Text("now")],
+     "see [this page](<https://example.org/>) now"),
+    ([Strong([Text("whole paragraph ")])], "**whole paragraph**"),
+])
+def test_whitespace_moves_outside_inline_markup(nodes, expected):
+    assert render_blocks([Paragraph(nodes)]) == expected
+
+
 def test_expanded_output_limit():
     output = render_blocks([Paragraph([Text("&" * 190_000)]) for _ in range(12)])
     assert len(output.encode("utf-8")) <= 4_000_000
