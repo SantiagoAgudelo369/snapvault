@@ -90,7 +90,8 @@ repository root directory to exist.
 The default filename pattern is `{date}-{slug}.md`, for example
 `2026-01-01-markdown.md`. The date is the UTC capture date (YYYY-MM-DD).
 The slug is the title converted to lowercase ASCII letters, digits and
-hyphens, limited to 80 bytes, or the capture ID if empty. Custom patterns
+hyphens, limited to 80 bytes, or the capture ID if empty. Accents are removed
+and letters such as `ı`, `ł`, `ø` and `ß` become `i`, `l`, `o` and `ss`. Custom patterns
 may use {id}, {date}, {slug}, {title} (sanitized), and {source_type}.
 A collision adds `-<id>` before .md while respecting the filename byte
 limit. A second collision is an error. Paths in configuration are

@@ -146,6 +146,17 @@ def test_total_attachment_size_limit(repo):
     assert len(list((repo / "notes/attachments/a1b2c3d4").iterdir())) == 3
 
 
+@pytest.mark.parametrize("title,slug", [
+    ("Kapal\u0131\u00e7ar\u015f\u0131 I\u015f\u0131klar\u0131", "kapalicarsi-isiklari"),
+    ("Stra\u00dfe", "strasse"), ("Sm\u00f8rrebr\u00f8d", "smorrebrod"), ("\u0141\u00f3d\u017a", "lodz"),
+    ("\u00c6gir \u0110or\u0111e", "aegir-dorde"), ("Caf\u00e9", "cafe"),
+])
+def test_slug_keeps_letters_without_ascii_decomposition(repo, title, slug):
+    capture(repo, extra={"text": title})
+    assert process(repo) == 0
+    assert [path.name for path in (repo / "notes").glob("*.md")] == [f"2026-01-01-{slug}.md"]
+
+
 def test_attachment_count_limit(repo):
     names = ("a.png", "b.png", "c.png")
     folder = capture(repo, attachment=True, names=names)

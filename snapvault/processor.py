@@ -52,6 +52,12 @@ FORBIDDEN_NAME = re.compile(r"[/\\\x00-\x1f\x7f]")
 URL_PATTERN = re.compile(r"https?://(?:[^\s/?#@]+@)?(?:\[[0-9a-fA-F:.]+\]|[^\s/?#:@\[\]]+)(?::[0-9]+)?(?:[/?#]\S*)?")
 PROTECTED_DIRS = {".git", ".github", ".snapvault", "inbox", "processed"}
 SLUG_BYTES = 80
+# Letters that Unicode does not decompose into an ASCII letter plus an accent.
+SLUG_LETTERS = str.maketrans({
+    "\u0131": "i", "\u00f8": "o", "\u00d8": "O", "\u0142": "l", "\u0141": "L",
+    "\u0111": "d", "\u0110": "D", "\u00f0": "d", "\u00d0": "D", "\u00fe": "th", "\u00de": "Th",
+    "\u00df": "ss", "\u1e9e": "SS", "\u00e6": "ae", "\u00c6": "AE", "\u0153": "oe", "\u0152": "OE",
+})
 NAME_BYTES = 255
 
 
@@ -428,7 +434,8 @@ def commit(settings, folder, capture, note, source, marker):
     root, identifier = settings.root, capture["id"]
     title = truncate_bytes(re.sub(r"[^\w-]+", "-", note.title).strip("-"), SLUG_BYTES)
     title = title.strip("-") or "capture"
-    ascii_title = unicodedata.normalize("NFKD", note.title).encode("ascii", "ignore").decode()
+    ascii_title = unicodedata.normalize("NFKD", note.title.translate(SLUG_LETTERS))
+    ascii_title = ascii_title.encode("ascii", "ignore").decode()
     slug = truncate_bytes(re.sub(r"[^a-z0-9]+", "-", ascii_title.lower()).strip("-"), SLUG_BYTES)
     slug = slug.rstrip("-") or identifier
     filename = settings.config["filename_pattern"].format(
