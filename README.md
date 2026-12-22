@@ -143,8 +143,9 @@ cd ../my-notes && git push
 ## Configuration
 
 Edit [snapvault.yml](snapvault.yml) to change output paths, cleanup, attachment
-limits or templates. To use the [Obsidian card](templates/examples/obsidian-inbox-card.md),
-set `template: templates/examples/obsidian-inbox-card.md`.
+limits or templates. For Obsidian, set `template: templates/examples/obsidian.md`. Its
+[frontmatter](templates/examples/obsidian.md) shows up as properties: source, status, tags and
+more. There is also a [Turkish card](templates/examples/obsidian-inbox-card.md).
 
 Notes use `{date}-{slug}.md` by default. The slug uses lowercase ASCII letters,
 digits and hyphens; an empty slug uses the capture ID. A collision adds the ID

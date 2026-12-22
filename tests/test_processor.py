@@ -242,6 +242,20 @@ def test_obsidian_template(repo):
     assert "## Dosyalar" in note and r"![image.png]" in note
 
 
+def test_english_obsidian_template(repo):
+    capture(repo, attachment=True)
+    (repo / "snapvault.yml").write_text("template: templates/examples/obsidian.md\n")
+    assert process(repo) == 0
+    note = (repo / "notes/2026-01-01-image-png.md").read_text()
+    metadata = yaml.safe_load(note.split("---", 2)[1])
+    assert metadata == {
+        "title": "image.png", "created": "2026-01-01T12:30:00Z", "source": "", "type": "file",
+        "status": "inbox", "attachments": ["attachments/a1b2c3d4/image.png"], "warnings": [],
+        "tags": ["snapvault"],
+    }
+    assert "Remember this" in note and r"![image.png]" in note
+
+
 def test_default_template_with_yaml_special_characters(repo):
     capture(repo)
     assert process(repo) == 0
@@ -1048,6 +1062,7 @@ def test_processor_limits_title_metadata_and_total_output():
 
 @pytest.mark.parametrize("template,key", [
     ("templates/default.md", "warnings"),
+    ("templates/examples/obsidian.md", "warnings"),
     ("templates/examples/obsidian-inbox-card.md", "uyari"),
 ])
 def test_fallback_warning_and_configured_agent(repo, capsys, template, key):
