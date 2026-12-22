@@ -7,6 +7,7 @@ from urllib.parse import quote, urlsplit
 BLOCK_LIMIT = 200_000
 TOTAL_LIMIT = 2_000_000
 OUTPUT_LIMIT = 4_000_000
+MAX_LIST_NUMBER = 999_999_999
 LANGUAGES = {
     "python", "js", "ts", "json", "yaml", "bash", "sh", "html", "css", "sql",
     "kotlin", "swift", "go", "rust", "java", "c", "cpp", "text",
@@ -61,6 +62,7 @@ class Heading:
 class ListBlock:
     items: list[list]
     ordered: bool = False
+    start: int = 1
 
 
 @dataclass
@@ -256,7 +258,8 @@ class Renderer:
                         self.truncated = True
                         break
                     self.remaining -= 1
-                    marker = f"{index + 1}. " if node.ordered else "- "
+                    number = min(node.start + index, MAX_LIST_NUMBER)
+                    marker = f"{number}. " if node.ordered else "- "
                     body = self.blocks(item, depth + 1)
                     items.append(marker + body.replace("\n", "\n" + " " * len(marker)))
                 content = "\n".join(items)

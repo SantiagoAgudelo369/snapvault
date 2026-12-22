@@ -54,6 +54,16 @@ def test_structured_golden():
     assert result == (Path(__file__).parent / "fixtures/render-structured.md").read_text().rstrip("\n")
 
 
+@pytest.mark.parametrize(("start", "first", "second"), [
+    (9, 9, 10),
+    (999_999_999, 999_999_999, 999_999_999),
+])
+def test_ordered_list_markers_stay_valid(start, first, second):
+    items = [[Paragraph([Text("first")])], [Paragraph([Text("second")])]]
+    result = render_blocks([ListBlock(items, ordered=True, start=start)])
+    assert result == f"{first}. first\n{second}. second"
+
+
 def test_literal_golden():
     result = render_blocks([Paragraph([Text("`x\n- [a](javascript:alert(1))\n`")]),
                             Paragraph([Text("Hello, it's e.g. (fine) - ok.")])])

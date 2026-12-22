@@ -121,6 +121,21 @@ def parse_article(html):
     return title, render_blocks(blocks((parser.main or parser.root).children, "https://example.org/"))
 
 
+@pytest.mark.parametrize(("attribute", "expected"), [
+    ('start="5"', "5. five\n6. six"),
+    ('start="  +0000000005  "', "5. five\n6. six"),
+    ('start="0"', "0. five\n1. six"),
+    ("", "1. five\n2. six"),
+    ("start", "1. five\n2. six"),
+    ('start="-5"', "1. five\n2. six"),
+    ('start="5.0"', "1. five\n2. six"),
+    ('start="1000000000"', "1. five\n2. six"),
+])
+def test_article_ordered_list_start(attribute, expected):
+    _, body = parse_article(f"<main><ol {attribute}><li>five</li><li>six</li></ol></main>")
+    assert body == expected
+
+
 def test_article_hidden_content_and_title():
     title, body = parse_article(
         "<head><title>Real title</title></head><body><nav><article>hidden</article></nav>"

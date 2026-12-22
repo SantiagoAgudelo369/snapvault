@@ -227,6 +227,13 @@ def code_language(node):
     return ""
 
 
+def ordered_list_start(value):
+    match = re.fullmatch(r"\+?0*([0-9]{1,9})", (value or "").strip())
+    if match:
+        return int(match[1])
+    return 1
+
+
 def blocks(nodes, url):
     result, pending = [], []
 
@@ -251,12 +258,14 @@ def blocks(nodes, url):
             elif tag == "blockquote":
                 result.append(Quote(blocks(node.children, url)))
             elif tag in {"ul", "ol"}:
+                ordered = tag == "ol"
+                start = ordered_list_start(node.attrs.get("start")) if ordered else 1
                 result.append(ListBlock([
                     blocks(child.children if isinstance(child, Element) and child.tag == "li"
                            else [child], url) for child in node.children
                     if not isinstance(child, str) or child.strip()
                     if not isinstance(child, Element) or not is_hidden(child)
-                ], ordered=tag == "ol"))
+                ], ordered=ordered, start=start))
             else:
                 result.extend(blocks(node.children, url))
         else:
