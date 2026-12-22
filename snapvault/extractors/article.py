@@ -189,7 +189,7 @@ def inline(node, url):
             # A named anchor such as <a id="notes"> is a position in the page, not a link.
             return [item for child in node.children for item in inline(child, url)]
         text = plain(node)
-        return [Link(text if text.strip() else image_text(node), urljoin(url, node.attrs["href"]))]
+        return [Link(text if text.strip() else image_text(node) or text, urljoin(url, node.attrs["href"]))]
     if node.tag == "img":
         src = (node.attrs.get("src") or "").strip()
         if "alt" in node.attrs and not (node.attrs["alt"] or "").strip():

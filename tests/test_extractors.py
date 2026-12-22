@@ -228,6 +228,14 @@ def test_page_with_only_empty_blocks_is_reported(tmp_path):
     assert render_blocks(note.blocks) == "[Open article](<https://example.org/app>)"
 
 
+@pytest.mark.parametrize("html,expected", [
+    ("<p>foo<a href='javascript:x'> </a>bar</p>", "foo bar"),
+    ("<p>a</p><p><img src='data:image/png;base64,AA'></p><p>b</p>", "a\n\nb"),
+])
+def test_dropped_links_and_images_leave_clean_text(html, expected):
+    assert parse_article(html)[1] == expected
+
+
 def test_long_ancestor_class_is_parsed_once():
     from snapvault.extractors.article import ArticleParser
 
