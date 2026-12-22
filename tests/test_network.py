@@ -240,6 +240,31 @@ URLS = [
 ]
 
 
+@pytest.mark.parametrize("declaration", [
+    '<meta charset="iso-8859-9">',
+    "<META http-equiv='Content-Type' content='text/html; charset=windows-1254'>",
+])
+def test_charset_declared_in_the_page_is_used_without_a_header(tmp_path, declaration):
+    text = "\u0130stanbul \u015fehri \u0131\u015f\u0131\u011f\u0131"
+    page = f"<html><head>{declaration}<title>{text}</title></head><p>{text}</p>".encode("cp1254")
+    http = Script(Resp(headers={"Content-Type": "text/html"}, chunks=(page,)))
+    note, _ = extract({"kind": "url", "url": "https://example.org/"}, Context(tmp_path, http))
+    assert note.title == text
+    assert render_blocks(note.blocks) == text
+
+
+@pytest.mark.parametrize("content_type,body,expected", [
+    ("text/html; charset=utf-8", '<meta charset="iso-8859-9">\u015f', "\u015f"),
+    ("text/html", "<p>\u015f</p>", "\u015f"),
+    ("text/html", '<meta charset="utf-16">\u015f', "\u015f"),
+    ("text/html", '<meta charset="no-such-charset">\u015f', "\u015f"),
+    ("application/json", '"<meta charset=iso-8859-9>\u015f"', "\u015f"),
+])
+def test_header_and_utf8_win_over_an_unusable_declaration(tmp_path, content_type, body, expected):
+    http = Script(Resp(headers={"Content-Type": content_type}, chunks=(body.encode(),)))
+    assert expected in Context(tmp_path, http).get("https://example.org/").text
+
+
 @pytest.mark.parametrize("url,source", URLS)
 @pytest.mark.parametrize("error", [
     requests.exceptions.Timeout("slow"), requests.exceptions.ConnectionError("down"),

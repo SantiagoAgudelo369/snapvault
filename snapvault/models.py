@@ -1,6 +1,7 @@
 import ipaddress
 import json
 import queue
+import re
 import socket
 import threading
 import time
@@ -72,16 +73,29 @@ def fetch_warning(exc):
     return "fetch failed: network error"
 
 
+META_CHARSET = re.compile(rb"""<meta\b[^>]*?\bcharset\s*=\s*["']?\s*([\w.:-]+)""", re.IGNORECASE)
+
+
+def declared_charset(content):
+    """Read the charset an HTML page declares in its first 1024 bytes, as browsers do."""
+    head = content[:1024]
+    match = META_CHARSET.search(head) if head.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<") else None
+    charset = match[1].decode("ascii", errors="ignore") if match else "utf-8"
+    # A readable meta tag proves the page is not UTF-16; the HTML standard says to use UTF-8.
+    return "utf-8" if charset.lower().startswith("utf-16") else charset
+
+
 @dataclass
 class Fetched:
     content: bytes
-    charset: str = "utf-8"
+    charset: str = ""  # from the Content-Type header; empty when the server sent none
     url: str = ""
 
     @property
     def text(self):
         try:
-            return self.content.decode(self.charset or "utf-8", errors="replace")
+            charset = self.charset or declared_charset(self.content)
+            return self.content.decode(charset, errors="replace")
         except LookupError:
             return self.content.decode("utf-8", errors="replace")
 
@@ -288,7 +302,7 @@ class Context:
             raise FetchError("Response is too large")
         match = [part.strip()[8:] for part in headers.get("Content-Type", "").split(";")
                  if part.strip().lower().startswith("charset=")]
-        charset = match[0].strip("\"'") if match else "utf-8"
+        charset = match[0].strip("\"'") if match else ""
         iterator = getattr(response, "iter_content", None)
         if iterator is None:
             content = response.text.encode("utf-8")
