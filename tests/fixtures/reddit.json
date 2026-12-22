@@ -1,0 +1,8 @@
+{
+  "provider_url": "https://www.reddit.com/",
+  "version": "1.0",
+  "title": "Sample Reddit post",
+  "provider_name": "reddit",
+  "type": "rich",
+  "author_name": "example_user"
+}
