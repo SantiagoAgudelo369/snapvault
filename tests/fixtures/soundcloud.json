@@ -1,0 +1,8 @@
+{
+  "version": 1.0,
+  "type": "rich",
+  "provider_name": "SoundCloud",
+  "title": "Sample Track by Example Artist",
+  "author_name": "Example Artist",
+  "description": "<p>First line &amp; details.</p><p>See <a href=\"https://example.org/notes\">notes</a>.<script>hidden</script></p>"
+}
