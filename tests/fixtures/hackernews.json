@@ -1,0 +1,11 @@
+{
+  "by": "example_user",
+  "descendants": 2,
+  "id": 123,
+  "kids": [124, 125],
+  "score": 10,
+  "time": 1700000000,
+  "title": "Sample story",
+  "type": "story",
+  "url": "https://example.org/story"
+}

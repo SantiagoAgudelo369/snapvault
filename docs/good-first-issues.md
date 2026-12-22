@@ -1,18 +1,9 @@
 # Good first issues
 
-The current dedicated URL extractors handle YouTube and X. Other URLs use the
-HTML article fallback. Each new extractor should follow the
+The current dedicated URL extractors handle YouTube, X and Hacker News. Other
+URLs use the HTML article fallback. Each new extractor should follow the
 [contributor guide](../CONTRIBUTING.md), include an anonymized fixture, and test
 matching, successful extraction and fallback offline.
-
-## Hacker News story metadata
-
-- Why: item pages currently use generic HTML extraction, which misses structured story metadata.
-- Files: new `snapvault/extractors/hackernews.py`, `tests/test_hackernews.py` and JSON fixture.
-- Done when: `news.ycombinator.com/item?id=123` fetches
-  `https://hacker-news.firebaseio.com/v0/item/123.json`, extracts `title`, `by`
-  and optional `url`, and falls back for deleted, malformed or unavailable items.
-  See the [HN API reference](https://github.com/HackerNews/API#items).
 
 ## GitHub repository summaries
 

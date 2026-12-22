@@ -119,9 +119,9 @@ The `user_agent` setting overrides the default HTTP identification header.
 
 ## Known limits
 
-- Dedicated extractors cover YouTube metadata and X posts. Other links use a
-  generic HTML article extractor, including Wikipedia and blogs. YouTube
-  transcripts are unavailable. Login-only or JavaScript-rendered pages may yield
+- Dedicated extractors cover YouTube metadata, X posts and Hacker News
+  items. Other links use a generic HTML article extractor, including Wikipedia
+  and blogs. YouTube transcripts are unavailable. Login-only or JavaScript-rendered pages may yield
   incomplete notes.
 - Extraction is best effort. Article notes may have extra whitespace, a Source
   section and image links such as `[Image: picture](<https://example.org/image.png>)`.
