@@ -1,5 +1,14 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    # Repositories made from the template keep this file. Without this, every capture sent
+    # from the phone would run the full test suite there.
+    paths-ignore:
+      - 'inbox/**'
+      - 'processed/**'
+      - 'notes/**'
+      - '.snapvault/**'
+  pull_request:
 permissions:
   contents: read
 jobs:

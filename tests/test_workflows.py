@@ -2,6 +2,8 @@ import re
 import tomllib
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
 
@@ -46,3 +48,9 @@ def test_every_declared_dependency_is_pinned():
 def test_build_dependencies_are_exactly_pinned():
     build = tomllib.loads((ROOT / "pyproject.toml").read_text())["build-system"]
     assert all(re.fullmatch(r"[\w-]+==[\d.]+", requirement) for requirement in build["requires"])
+
+
+def test_captures_do_not_run_the_test_suite():
+    # YAML 1.1 reads the key "on" as true.
+    push = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())[True]["push"]
+    assert "inbox/**" in push["paths-ignore"]
