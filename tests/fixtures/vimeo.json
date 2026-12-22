@@ -1,0 +1,8 @@
+{
+  "type": "video",
+  "version": "1.0",
+  "provider_name": "Vimeo",
+  "title": "Sample Vimeo video",
+  "author_name": "Example creator",
+  "description": "A short sample description."
+}
