@@ -60,8 +60,9 @@ def extract(capture, ctx):
 `Context(folder, http=None)` holds the capture directory and HTTP client. Always
 use `ctx.get(url, **kwargs)` for network access. It returns a `Fetched` object
 with `.text`, `.json()` and `.url`. It fetches public HTTP(S) hosts only, follows
-up to five redirects and limits the response to 5 MB and 30 seconds. Fetch
-violations raise an `OSError` subclass.
+up to five redirects and limits the response to 5 MB and 30 seconds. Pass
+`text_only=True` to refuse PDFs, images and other binary responses before their
+body is read. Fetch violations raise an `OSError` subclass.
 
 Return a `Note` with a title, typed blocks, optional metadata, attachment names
 and warnings. Use `Text` for literal content and `Link` for validated links.

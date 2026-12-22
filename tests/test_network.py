@@ -208,6 +208,34 @@ def test_text_only_fake_response_is_size_checked(tmp_path):
         Context(tmp_path, Script(Plain()), max_bytes=10).get("https://example.org/")
 
 
+@pytest.mark.parametrize("content_type", ["application/pdf", "image/png", "video/mp4; x=y"])
+def test_binary_page_becomes_a_link_without_reading_the_body(tmp_path, content_type):
+    def chunks():
+        raise AssertionError("body must not be read")
+        yield
+
+    response = Resp(headers={"Content-Type": content_type}, chunks=chunks())
+    url = "https://example.org/files/report.pdf"
+    note, source = extract({"kind": "url", "url": url}, Context(tmp_path, Script(response)))
+    assert source == "article"
+    assert note.title == fallback_title(url)
+    assert render_blocks(note.blocks) == f"[Open article](<{url}>)"
+    assert note.warnings == ["fetch failed: unsupported content type"]
+    assert response.closed
+
+
+@pytest.mark.parametrize("content_type", [
+    None, "text/html", "Text/HTML; charset=utf-8", "text/plain", "application/xhtml+xml",
+    "application/xml", "application/json",
+])
+def test_text_pages_are_still_read(tmp_path, content_type):
+    headers = {"Content-Type": content_type} if content_type else {}
+    http = Script(Resp(headers=headers, chunks=(b"<p>Readable</p>",)))
+    note, _ = extract({"kind": "url", "url": "https://example.org/"}, Context(tmp_path, http))
+    assert render_blocks(note.blocks) == "Readable"
+    assert note.warnings == []
+
+
 def test_total_time_limit_applies_to_slow_streams(tmp_path):
     response = Resp(chunks=(b"a", b"b", b"c", b"d"))
     ctx = Context(tmp_path, Script(response), total_timeout=25, clock=Clock(10))

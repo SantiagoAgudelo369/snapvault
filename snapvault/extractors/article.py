@@ -242,7 +242,7 @@ def extract(capture, ctx):
     fallback = [Paragraph([Link("Open article", url)])]
     title = fallback_title(url)
     try:
-        fetched = ctx.get(url)
+        fetched = ctx.get(url, text_only=True)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         return Note(title, fallback, warnings=[fetch_warning(exc)])
     try:
