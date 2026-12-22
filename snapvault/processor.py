@@ -270,7 +270,7 @@ def render(template, capture, note, source, links, embed_remote_images=False):
         "platform": capture["client"]["platform"],
         "url": url,
         "user_note": capture.get("note", ""),
-        "body": values["body"],
+        "body": capture["text"] if is_text else values["body"],
         "attachment_urls": [target for _, target in links],
         "metadata": metadata,
         "warnings": note.warnings,

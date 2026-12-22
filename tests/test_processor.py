@@ -120,6 +120,19 @@ def test_invalid_size_config(repo, value):
         process(repo)
 
 
+def test_text_body_yaml_is_literal_while_body_is_escaped(repo):
+    text = "a*b & c_d\n# <b>[x](y)</b>: 'quoted'"
+    (repo / "templates/default.md").write_text(
+        "---\nbody: {{body_yaml}}\n---\n{{user_note}}\n{{body}}\n")
+    capture(repo, extra={"text": text})
+    assert process(repo) == 0
+    note, = (repo / "notes").glob("*.md")
+    _, frontmatter, body = note.read_text().split("---\n", 2)
+    assert yaml.safe_load(frontmatter) == {"body": text}
+    assert r"a\*b &amp; c_d" in body
+    assert "<b>" not in body
+
+
 def test_total_attachment_size_limit(repo):
     names = ("a.png", "b.png", "c.png")
     folder = capture(repo, attachment=True, names=names)
