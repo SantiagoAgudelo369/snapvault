@@ -1,0 +1,20 @@
+{
+  "12345": {
+    "success": true,
+    "data": {
+      "type": "game",
+      "name": "Sample Game",
+      "steam_appid": 12345,
+      "short_description": "A &quot;sample&quot; puzzle &amp; adventure game.",
+      "developers": ["Example Studio"],
+      "genres": [
+        {"id": "1", "description": "Action"},
+        {"id": "25", "description": "Adventure"}
+      ],
+      "release_date": {
+        "coming_soon": false,
+        "date": "Jan 15, 2024"
+      }
+    }
+  }
+}
