@@ -69,6 +69,31 @@ def test_new_requires_exactly_one_source(repo, monkeypatch):
             "--repo-root", str(repo))
 
 
+@pytest.mark.parametrize("config,message", [
+    ("after_process: keep\n", "Invalid after_process"),
+    ("notes_dir: 5\n", "Path must be a relative path"),
+    ("notes_dir: [\n", "while parsing a flow node"),
+    ("- a list\n", "snapvault.yml must contain a mapping"),
+    ("template: missing.md\n", "missing.md"),
+])
+@pytest.mark.parametrize("args", [("process",), ("publish", "main")])
+def test_configuration_errors_are_one_line(repo, monkeypatch, capsys, args, config, message):
+    (repo / "snapvault.yml").write_text(config)
+    monkeypatch.chdir(repo)
+    assert run(monkeypatch, *args) == 1
+    line, = capsys.readouterr().out.splitlines()
+    assert line.startswith("Could not process captures: ") and message in line
+
+
+def test_unknown_setting_is_reported(repo, monkeypatch, capsys):
+    (repo / "snapvault.yml").write_text("after_proces: move\ncolour: red\n")
+    assert run(monkeypatch, "process", "--repo-root", str(repo)) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert ("::warning::Unknown setting in snapvault.yml: after_proces "
+            "(did you mean after_process?)") in out
+    assert "::warning::Unknown setting in snapvault.yml: colour" in out
+
+
 def test_process_reports_empty_inbox(repo, capsys):
     assert process(repo) == 0
     assert "Nothing to process" in capsys.readouterr().out

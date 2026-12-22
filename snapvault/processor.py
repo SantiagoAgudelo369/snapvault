@@ -1,4 +1,5 @@
 import contextlib
+import difflib
 import hashlib
 import json
 import os
@@ -387,6 +388,10 @@ def load_config(root):
         if not isinstance(loaded, dict):
             raise ValueError("snapvault.yml must contain a mapping")
         config.update(loaded)
+        for key in loaded.keys() - DEFAULTS.keys():
+            similar = difflib.get_close_matches(str(key), DEFAULTS, 1)
+            hint = f" (did you mean {similar[0]}?)" if similar else ""
+            print(f"::warning::Unknown setting in snapvault.yml: {log_text(key)}{hint}")
     if type(config["embed_remote_images"]) is not bool:
         raise ValueError("Invalid embed_remote_images")
     if config["after_process"] not in {"delete", "move"}:

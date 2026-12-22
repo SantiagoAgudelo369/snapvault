@@ -1,9 +1,20 @@
 import argparse
 from pathlib import Path
 
+import yaml
+
 from snapvault.capture import create_capture
-from snapvault.processor import process
+from snapvault.processor import describe, log_text, process
 from snapvault.publish import publish
+
+
+def report_errors(command, *args):
+    """Run command and print a configuration error as one line instead of a traceback."""
+    try:
+        return int(bool(command(*args)))
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+        print(f"Could not process captures: {log_text(' '.join(describe(exc).split()))}")
+        return 1
 
 
 def main():
@@ -22,7 +33,7 @@ def main():
     creating.add_argument("--repo-root", type=Path, default=Path("."))
     args = parser.parse_args()
     if args.command == "publish":
-        return publish(args.branch)
+        return report_errors(publish, args.branch)
     if args.command == "new":
         try:
             folder = create_capture(args.repo_root, args.url, args.text, args.title)
@@ -31,7 +42,7 @@ def main():
             return 1
         print(folder)
         return 0
-    return int(bool(process(args.repo_root, args.dry_run)))
+    return report_errors(process, args.repo_root, args.dry_run)
 
 
 if __name__ == "__main__":
