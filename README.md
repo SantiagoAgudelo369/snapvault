@@ -99,6 +99,43 @@ on the branch receiving the capture, processing the inbox and committing the
 result back to GitHub. You can also run it manually from the Actions tab.
 See the [capture protocol](SPEC.md) to build another client or submit files manually.
 
+## Update your repository
+
+Your repository is a copy, so new extractors and fixes do not reach it by themselves.
+The Android app and your repository are updated separately. In a local clone of your
+repository, with Git and Python 3.11 or newer:
+
+```sh
+git pull
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+python -m snapvault update          # shows what would change
+python -m snapvault update --apply  # writes it as one commit
+git push
+```
+
+- `inbox/`, `processed/`, your notes and `.snapvault/` are never touched.
+- `snapvault.yml` and `templates/` stay as they are. The command tells you when a release
+  changes them.
+- Files you edited are kept. If you edited the processor itself and the release changes the
+  same file, the update stops and lists it.
+- Use `--to v0.3.0` to choose a release. To undo an update, revert its commit.
+
+**Repositories created before v0.3.0 do not have this command yet.** Run it once from a copy
+of this repository, and point it at yours:
+
+```sh
+git clone https://github.com/bilalfarukozdemir/snapvault snapvault-release
+cd snapvault-release
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+python -m snapvault update --repo-root ../my-notes          # path to your clone
+python -m snapvault update --repo-root ../my-notes --apply
+cd ../my-notes && git push
+```
+
 ## Configuration
 
 Edit [snapvault.yml](snapvault.yml) to change output paths, cleanup, attachment

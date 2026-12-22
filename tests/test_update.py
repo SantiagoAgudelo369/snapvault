@@ -1,0 +1,285 @@
+import os
+import subprocess
+import sys
+
+import pytest
+
+from snapvault import update as updater
+from snapvault.__main__ import main
+from snapvault.update import make_plan, parse_version, update
+
+OLD = {
+    "pyproject.toml": '[project]\nname = "snapvault"\nversion = "0.1.0"\n',
+    "snapvault.yml": "after_process: delete\n",
+    "templates/default.md": "{{body}}\n",
+    "snapvault/core.py": "old\n",
+    "snapvault/gone.py": "gone\n",
+    ".github/workflows/process.yml": "old\n",
+    "docs/guide.md": "old guide\n",
+    "tests/test_core.py": "old test\n",
+    "README.md": "old readme\n",
+}
+NEW = {
+    **{path: text for path, text in OLD.items() if path != "snapvault/gone.py"},
+    "pyproject.toml": '[project]\nname = "snapvault"\nversion = "0.2.0"\n',
+    "snapvault/core.py": "new\n",
+    "snapvault/added.py": "added\n",
+    "docs/guide.md": "new guide\n",
+    "tests/test_added.py": "added test\n",
+    "README.md": "new readme\n",
+}
+
+
+def git(folder, *args):
+    return subprocess.check_output(["git", "-C", str(folder), *args], text=True).strip()
+
+
+def write(folder, files):
+    for path, text in files.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(text)
+
+
+def commit(folder, message="change"):
+    git(folder, "add", "-A")
+    git(folder, "commit", "-q", "-m", message)
+
+
+def create(folder, files):
+    folder.mkdir()
+    git(folder, "init", "-q", "-b", "main")
+    git(folder, "config", "user.name", "Test")
+    git(folder, "config", "user.email", "test@example.org")
+    write(folder, files)
+    commit(folder, "Initial commit")
+    return folder
+
+
+@pytest.fixture
+def upstream(tmp_path):
+    folder = create(tmp_path / "upstream", OLD)
+    git(folder, "tag", "v0.1.0")
+    write(folder, {"snapvault/core.py": "between releases\n"})
+    commit(folder)
+    write(folder, NEW)
+    (folder / "snapvault/gone.py").unlink()
+    (folder / "run.sh").write_text("#!/bin/sh\n")
+    (folder / "run.sh").chmod(0o755)
+    commit(folder)
+    git(folder, "tag", "v0.2.0")
+    git(folder, "tag", "nightly")
+    write(folder, {"snapvault/core.py": "unreleased\n"})
+    commit(folder)
+    return folder
+
+
+@pytest.fixture
+def mine(tmp_path):
+    folder = create(tmp_path / "mine", OLD)
+    write(folder, {
+        "inbox/a/capture.json": "{}\n",
+        "notes/a.md": "my note\n",
+        "processed/b/capture.json": "{}\n",
+        ".snapvault/processed/b.json": "{}\n",
+        "snapvault/extractors/mine.py": "my extractor\n",
+    })
+    commit(folder)
+    return folder
+
+
+def files(folder):
+    return {path: (folder / path).read_text() for path in git(folder, "ls-files").splitlines()}
+
+
+def test_preview_changes_nothing(upstream, mine, capsys):
+    before, head = files(mine), git(mine, "rev-parse", "HEAD")
+    assert update(mine, upstream=str(upstream)) == 0
+    output = capsys.readouterr().out
+    assert "This repository: v0.1.0. Release: v0.2.0." in output
+    assert "+ snapvault/added.py" in output
+    assert "~ snapvault/core.py" in output
+    assert "- snapvault/gone.py" in output
+    assert "--apply" in output
+    assert files(mine) == before
+    assert git(mine, "rev-parse", "HEAD") == head
+    assert git(mine, "status", "--porcelain") == ""
+
+
+def test_apply_makes_one_revertible_commit(upstream, mine, capsys):
+    before, head = files(mine), git(mine, "rev-parse", "HEAD")
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    own = {path: text for path, text in before.items() if path not in OLD}
+    assert files(mine) == {**NEW, **own, "run.sh": "#!/bin/sh\n"}
+    assert git(mine, "rev-parse", "HEAD~1") == head
+    assert git(mine, "log", "-1", "--format=%s") == "Update snapvault to v0.2.0"
+    assert git(mine, "status", "--porcelain") == ""
+    assert git(mine, "ls-files", "-s", "run.sh").startswith("100755")
+    capsys.readouterr()
+
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    assert "Nothing to update." in capsys.readouterr().out
+    git(mine, "revert", "--no-edit", "HEAD")
+    assert files(mine) == before
+
+
+def test_repository_made_between_releases(upstream, mine):
+    write(mine, {"snapvault/core.py": "between releases\n"})
+    commit(mine)
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    assert (mine / "snapvault/core.py").read_text() == "new\n"
+
+
+def test_settings_and_templates_are_reported_and_kept(upstream, mine, capsys):
+    write(upstream, {"snapvault.yml": "after_process: move\n", "templates/extra.md": "extra\n"})
+    commit(upstream)
+    git(upstream, "tag", "v0.3.0")
+    write(mine, {"templates/default.md": "my template\n"})
+    commit(mine)
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    output = capsys.readouterr().out.split("Your settings and templates stay as they are.")[1]
+    assert "snapvault.yml" in output
+    assert "templates/extra.md" in output
+    assert "templates/default.md" not in output  # The release did not change it.
+    assert (mine / "snapvault.yml").read_text() == "after_process: delete\n"
+    assert (mine / "templates/default.md").read_text() == "my template\n"
+    assert not (mine / "templates/extra.md").exists()
+
+
+def test_custom_notes_directory_is_never_touched(upstream, mine):
+    write(mine, {"snapvault.yml": "notes_dir: docs\nattachments_dir: docs/files\n"})
+    commit(mine)
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    assert (mine / "docs/guide.md").read_text() == "old guide\n"
+
+
+def test_edited_file_outside_the_processor_is_kept(upstream, mine, capsys):
+    write(mine, {"README.md": "my readme\n"})
+    commit(mine)
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    assert "stay as they are:\n    README.md" in capsys.readouterr().out
+    assert (mine / "README.md").read_text() == "my readme\n"
+    assert (mine / "snapvault/core.py").read_text() == "new\n"
+
+
+def test_edited_processor_file_stops_the_update(upstream, mine, capsys):
+    write(mine, {"snapvault/core.py": "my edit\n"})
+    commit(mine)
+    before, head = files(mine), git(mine, "rev-parse", "HEAD")
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 1
+    assert "! snapvault/core.py" in capsys.readouterr().out
+    assert files(mine) == before
+    assert git(mine, "rev-parse", "HEAD") == head
+
+    assert update(mine, apply_changes=True, overwrite=True, upstream=str(upstream)) == 0
+    assert (mine / "snapvault/core.py").read_text() == "new\n"
+    assert git(mine, "show", "HEAD~1:snapvault/core.py") == "my edit"
+
+
+def test_edited_processor_file_the_release_does_not_change_is_kept(upstream, mine):
+    write(mine, {".github/workflows/process.yml": "my workflow\n"})
+    commit(mine)
+    assert update(mine, apply_changes=True, overwrite=True, upstream=str(upstream)) == 0
+    assert (mine / ".github/workflows/process.yml").read_text() == "my workflow\n"
+
+
+def test_removed_files_and_folders_stay_removed(upstream, mine):
+    git(mine, "rm", "-rq", "tests", "docs/guide.md", "README.md")
+    commit(mine)
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    assert not (mine / "tests").exists()
+    assert not (mine / "docs/guide.md").exists()
+    assert not (mine / "README.md").exists()
+    assert (mine / "snapvault/added.py").exists()
+
+
+def test_chosen_release_and_no_downgrade(upstream, mine, capsys):
+    assert update(mine, to="0.1.0", upstream=str(upstream)) == 0
+    assert "Nothing to update." in capsys.readouterr().out
+    assert update(mine, to="v0.2.0", apply_changes=True, upstream=str(upstream)) == 0
+    with pytest.raises(ValueError, match="newer than v0.1.0"):
+        update(mine, to="v0.1.0", upstream=str(upstream))
+    with pytest.raises(ValueError, match="git clone failed"):
+        update(mine, to="v9.9.9", upstream=str(upstream))
+
+
+@pytest.mark.parametrize("text", ["main", "0.2", "--upload-pack=x", "v1.2.3-rc1", ""])
+def test_only_release_versions_are_accepted(text):
+    with pytest.raises(ValueError, match="Not a release version"):
+        parse_version(text)
+
+
+def test_versions_are_compared_as_numbers(upstream):
+    git(upstream, "tag", "v0.10.0")
+    assert updater.latest_release(str(upstream)) == (0, 10, 0)
+
+
+def test_refuses_unsuitable_repositories(upstream, mine, tmp_path):
+    (mine / "README.md").write_text("not committed\n")
+    with pytest.raises(ValueError, match="local changes"):
+        update(mine, upstream=str(upstream))
+    git(mine, "checkout", "-q", "README.md")
+    with pytest.raises(ValueError, match="top folder"):
+        update(mine / "docs", upstream=str(upstream))
+    git(mine, "checkout", "-q", "--detach")
+    with pytest.raises(ValueError, match="Check out a branch"):
+        update(mine, upstream=str(upstream))
+    other = create(tmp_path / "other", {"pyproject.toml": '[project]\nname = "other"\n'})
+    with pytest.raises(ValueError, match="snapvault template"):
+        update(other, upstream=str(upstream))
+
+
+def test_untracked_file_in_the_way(upstream, mine):
+    (mine / "snapvault/added.py").write_text("untracked\n")
+    with pytest.raises(ValueError, match="in the way: snapvault/added.py"):
+        update(mine, apply_changes=True, upstream=str(upstream))
+    assert (mine / "snapvault/added.py").read_text() == "untracked\n"
+    assert (mine / "snapvault/core.py").read_text() == "old\n"
+
+
+def test_symlinked_folder_is_refused(upstream, mine, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    git(mine, "rm", "-rq", "docs")
+    os.symlink(outside, mine / "snapvault/linked")
+    commit(mine)
+    write(upstream, {"snapvault/linked/file.py": "x\n"})
+    commit(upstream)
+    git(upstream, "tag", "v0.3.0")
+    with pytest.raises(ValueError, match="Symbolic links"):
+        update(mine, apply_changes=True, upstream=str(upstream))
+    assert list(outside.iterdir()) == []
+
+
+def test_failed_commit_restores_everything(upstream, mine):
+    before = files(mine)
+    hook = mine / ".git/hooks/pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    with pytest.raises(ValueError, match="git commit failed"):
+        update(mine, apply_changes=True, upstream=str(upstream))
+    assert files(mine) == before
+    assert not (mine / "snapvault/added.py").exists()
+    assert git(mine, "status", "--porcelain") == ""
+
+
+def test_unknown_old_release_does_not_guess():
+    plan = make_plan(
+        {"snapvault/core.py": "a", "README.md": "mine"}, None,
+        {"snapvault/core.py": "b", "snapvault/new.py": "c", "README.md": "d", "docs/x.md": "e",
+         "snapvault.yml": "f"},
+        {"snapvault/core.py": {"a", "b"}, "README.md": {"d"}}, ("inbox",),
+    )
+    assert plan.changed == {"snapvault/core.py": "b"}
+    assert plan.added == {"snapvault/new.py": "c"}
+    assert plan.kept == ["README.md"]
+    assert plan.review == ["snapvault.yml"]
+
+
+def test_command_line_error_is_one_line(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["snapvault", "update", "--repo-root", str(tmp_path)])
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    assert main() == 1
+    output = capsys.readouterr().out
+    assert output.startswith("Could not update: git rev-parse failed")
+    assert output.count("\n") == 1

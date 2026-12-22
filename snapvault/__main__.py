@@ -6,6 +6,7 @@ import yaml
 from snapvault.capture import create_capture
 from snapvault.processor import describe, log_text, process
 from snapvault.publish import publish
+from snapvault.update import update
 
 
 def report_errors(command, *args):
@@ -31,9 +32,21 @@ def main():
     source.add_argument("--text")
     creating.add_argument("--title", help="stored as the capture's note")
     creating.add_argument("--repo-root", type=Path, default=Path("."))
+    updating = commands.add_parser("update", help="move this repository to a snapvault release")
+    updating.add_argument("--to", metavar="VERSION", help="release to use; the latest by default")
+    updating.add_argument("--apply", action="store_true", help="write and commit the changes")
+    updating.add_argument("--overwrite", action="store_true",
+                          help="also replace processor files that you edited")
+    updating.add_argument("--repo-root", type=Path, default=Path("."))
     args = parser.parse_args()
     if args.command == "publish":
         return report_errors(publish, args.branch)
+    if args.command == "update":
+        try:
+            return update(args.repo_root, args.to, args.apply, args.overwrite)
+        except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+            print(f"Could not update: {log_text(' '.join(describe(exc).split()))}")
+            return 1
     if args.command == "new":
         try:
             folder = create_capture(args.repo_root, args.url, args.text, args.title)
