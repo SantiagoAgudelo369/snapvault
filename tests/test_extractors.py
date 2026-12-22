@@ -135,6 +135,16 @@ def test_article_hidden_content_and_title():
     assert parse_article("<title>fake</title><p>visible") == ("", "visible")
 
 
+def test_decorative_images_are_skipped():
+    _, body = parse_article(
+        "<main><p>Text</p><img src='/spacer.gif' alt=''><img src='/bare.gif' alt>"
+        "<img src='/chart.png' alt='Chart'><img src='/unknown.png'></main>"
+    )
+    assert "spacer" not in body and "bare" not in body
+    assert "[Image: Chart](<https://example.org/chart.png>)" in body
+    assert "(<https://example.org/unknown.png>)" in body
+
+
 def test_article_depth_and_optional_end_tags():
     _, body = parse_article(
         "<main>" + "<div>" * 40 + "<br/><img/></unknown></br>" + "</div>" * 40

@@ -179,6 +179,8 @@ def inline(node, url):
         return [Link(plain(node), urljoin(url, node.attrs.get("href") or ""))]
     if node.tag == "img":
         src = (node.attrs.get("src") or "").strip()
+        if "alt" in node.attrs and not (node.attrs["alt"] or "").strip():
+            return []  # An empty alt attribute marks a decorative image.
         return [Image(urljoin(url, src), node.attrs.get("alt") or "")] if src else []
     children = [item for child in node.children for item in inline(child, url)]
     if node.tag in {"em", "i"}:
