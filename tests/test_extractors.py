@@ -197,6 +197,22 @@ def test_article_blocks_inside_wrappers():
     assert "## Heading" in body and "- item\n- extra" in body
 
 
+def test_empty_blocks_are_dropped():
+    _, body = parse_article(
+        "<main><h1></h1><h2><b> </b><br></h2><blockquote><p> </p></blockquote><ul><li></li></ul>"
+        "<pre>\n</pre><p>Text</p><ol><li>One</li><li></li><li>Three</li></ol></main>"
+    )
+    assert body == "Text\n\n1. One\n2. \n3. Three"
+
+
+def test_page_with_only_empty_blocks_is_reported(tmp_path):
+    html = "<body><div id='root'><h1></h1></div></body>"
+    note, _ = extract({"kind": "url", "url": "https://example.org/app"},
+                      Context(tmp_path, StubHTTP(html)))
+    assert note.warnings == ["parse failed: no article content"]
+    assert render_blocks(note.blocks) == "[Open article](<https://example.org/app>)"
+
+
 def test_long_ancestor_class_is_parsed_once():
     from snapvault.extractors.article import ArticleParser
 

@@ -262,7 +262,25 @@ def blocks(nodes, url):
         else:
             pending.extend(inline(node, url))
     flush()
-    return result
+    return [block for block in result if has_content(block)]
+
+
+def has_text(inlines):
+    return any(
+        item.text.strip() if isinstance(item, Text)
+        else has_text(item.inlines) if isinstance(item, (Emphasis, Strong))
+        else not isinstance(item, LineBreak)
+        for item in inlines
+    )
+
+
+def has_content(block):
+    """Nested blocks are already filtered, so an empty container holds no blocks."""
+    if isinstance(block, (Paragraph, Heading)):
+        return has_text(block.inlines)
+    if isinstance(block, ListBlock):
+        return any(block.items)
+    return bool(block.blocks if isinstance(block, Quote) else block.text.strip())
 
 
 def matches(capture):
