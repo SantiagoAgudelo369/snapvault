@@ -42,6 +42,7 @@ import com.ironcoreapps.snapvault.ui.SnapvaultTheme
 import com.ironcoreapps.snapvault.ui.UiMessage
 import com.ironcoreapps.snapvault.ui.failureMessage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private var settingsMessage by mutableStateOf<UiMessage?>(null)
     private var outdated by mutableStateOf<OutdatedParts?>(null)
     private var checkUpdates by mutableStateOf(true)
+    private var updateCheck: Job? = null
     private lateinit var noteDraft: NoteDraft
     private lateinit var settings: Settings
 
@@ -200,6 +202,7 @@ class MainActivity : ComponentActivity() {
     /** Shows what the last check found, and asks GitHub again when that is more than a day old. */
     private fun lookForUpdates() {
         if (!settings.checkUpdates) {
+            updateCheck?.cancel()
             outdated = null
             return
         }
@@ -208,13 +211,13 @@ class MainActivity : ComponentActivity() {
         if (!UpdateCheck.isDue(settings.lastUpdateCheck, now)) return
         // Counts as today's check only once GitHub answers. Until then (offline, screen closed) wait an hour.
         settings.lastUpdateCheck = UpdateCheck.retryLater(now)
-        lifecycleScope.launch {
-            val asked = settings.repository to settings.branch
+        // A running check may be about the repository that was set before.
+        updateCheck?.cancel()
+        updateCheck = lifecycleScope.launch {
             val found = withContext(Dispatchers.IO) {
                 runCatching { UpdateCheck.fetch(OkHttpGitHubTransport(), settings.config()) }.getOrNull()
             }
-            // Another repository was set meanwhile, which started its own check.
-            if (found == null || asked != settings.repository to settings.branch) return@launch
+            if (found == null) return@launch
             settings.lastUpdateCheck = now
             if (found.latest == null) return@launch // For example rate limited: keep what is known.
             settings.knownVersions = found
@@ -298,7 +301,9 @@ class MainActivity : ComponentActivity() {
         settings.maxFileMb = maxFileMb
         if (typedToken.isNotEmpty()) settings.token = typedToken
         configured = settings.isConfigured
-        if (before != settings.repository to settings.branch) settings.lastUpdateCheck = 0
+        if (typedToken.isNotEmpty() || before != settings.repository to settings.branch) {
+            settings.lastUpdateCheck = 0
+        }
         lookForUpdates()
         settingsOpen = false
         Toast.makeText(this, R.string.toast_settings_saved, Toast.LENGTH_SHORT).show()

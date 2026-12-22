@@ -345,6 +345,77 @@ def test_file_modes_are_compared(upstream, mine):
     assert (mine / "README.md").read_text() == "old readme\n"
 
 
+def test_repository_made_just_before_a_release(tmp_path, upstream):
+    """The version is raised before the tag exists, so the files match no release exactly."""
+    write(upstream, {"pyproject.toml": NEW["pyproject.toml"].replace("0.2.0", "0.3.0")})
+    commit(upstream)
+    copy = create(tmp_path / "copy", files(upstream))
+    write(upstream, {"snapvault/core.py": "last fix\n", "README.md": "last fix\n"})
+    commit(upstream)
+    git(upstream, "tag", "v0.3.0")
+    assert update(copy, apply_changes=True, upstream=str(upstream)) == 0
+    assert (copy / "snapvault/core.py").read_text() == "last fix\n"
+    assert (copy / "README.md").read_text() == "last fix\n"
+
+
+def test_file_added_between_releases_and_removed_stays_removed(tmp_path, upstream):
+    write(upstream, {"docs/more.md": "more\n"})
+    commit(upstream)
+    copy = create(tmp_path / "copy", files(upstream))
+    git(copy, "rm", "-q", "docs/more.md")
+    commit(copy)
+    release(upstream, "0.3.0")
+    assert update(copy, apply_changes=True, upstream=str(upstream)) == 0
+    assert not (copy / "docs/more.md").exists()
+
+
+def test_update_again_after_reverting_it(upstream, mine):
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    git(mine, "revert", "--no-edit", "HEAD")
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    assert (mine / "snapvault/added.py").read_text() == "added\n"
+    assert (mine / "snapvault/core.py").read_text() == "new\n"
+
+
+def test_commit_made_during_the_update_is_kept(upstream, mine, monkeypatch):
+    real = updater.apply
+
+    def late(root, *args):
+        write(mine, {"snapvault/core.py": "just committed\n"})
+        commit(mine)
+        real(root, *args)
+
+    monkeypatch.setattr(updater, "apply", late)
+    with pytest.raises(ValueError, match="git"):
+        update(mine, apply_changes=True, upstream=str(upstream))
+    assert git(mine, "show", "HEAD:snapvault/core.py") == "just committed"
+    assert (mine / "snapvault/core.py").read_text() == "just committed\n"
+    assert git(mine, "status", "--porcelain") == ""
+
+
+def test_interrupted_update_says_how_to_finish(upstream, mine):
+    write(mine, {".gitattributes": "snapvault/core.py filter=broken\n"})
+    commit(mine)
+    git(mine, "config", "filter.broken.clean", "cat")
+    git(mine, "config", "filter.broken.smudge", "false")
+    git(mine, "config", "filter.broken.required", "true")
+    with pytest.raises(ValueError, match="git reset --hard") as error:
+        update(mine, apply_changes=True, upstream=str(upstream))
+    git(mine, "config", "--unset", "filter.broken.required")
+    git(mine, *str(error.value).splitlines()[-1].split()[1:])
+    assert (mine / "snapvault/core.py").read_text() == "new\n"
+    assert (mine / "notes/a.md").read_text() == "my note\n"
+    assert git(mine, "status", "--porcelain") == ""
+
+
+def test_inherited_git_variables_are_ignored(upstream, mine, tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "nowhere"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(tmp_path / "other-index"))
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    monkeypatch.undo()
+    assert git(mine, "status", "--porcelain") == ""
+
+
 def test_release_must_contain_its_own_version(upstream, mine):
     git(upstream, "tag", "v0.9.0")
     refused(upstream, mine, "v0.9.0 does not contain the version")

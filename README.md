@@ -122,6 +122,8 @@ git push
   release changes the same file, the update stops and lists it.
 - Nothing that is not committed is overwritten; the update stops instead. Git hooks do not run
   for the update commit.
+- If the update is interrupted (for example the computer turns off), your commits are safe. Run
+  `git reset --hard`, delete any file the next run reports as in the way, and update again.
 - Use `--to v0.3.0` to choose a release. To undo an update, revert its commit.
 
 **Repositories created before v0.3.0 do not have this command yet.** Run it once from a copy

@@ -40,9 +40,10 @@ object UpdateCheck {
         if (release is Reply.NetworkError) return null
         val latest = releaseVersion(release)
         // Without a release there is nothing to compare with, so the repository is not asked.
-        val repository = if (latest == null || config == null) null
-        else repositoryVersion(transport.getContents(config, VERSION_FILE))
-        return KnownVersions(latest, repository)
+        if (latest == null || config == null) return KnownVersions(latest, null)
+        val file = transport.getContents(config, VERSION_FILE)
+        if (file is Reply.NetworkError) return null
+        return KnownVersions(latest, repositoryVersion(file))
     }
 
     /** Null when everything known is up to date. */

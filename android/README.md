@@ -136,8 +136,8 @@ The repository version is read from `pyproject.toml` in your repository with you
 
 The app and your repository are updated separately. See
 [Update your repository](../README.md#update-your-repository). After an update the notice can stay
-until the next daily check. Saving another repository checks
-again, and a check that did not reach GitHub is repeated after an hour. Turn off **Check for new versions** in Settings to stop asking.
+until the next daily check. Saving another repository or token
+checks again. If GitHub was not reached, opening the app an hour later tries again. Turn off **Check for new versions** in Settings to stop asking.
 
 ## Project layout
 

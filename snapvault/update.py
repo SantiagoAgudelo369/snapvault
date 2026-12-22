@@ -2,7 +2,8 @@
 
 The repository shares no history with this one, so every file is compared by its Git blob and mode.
 A file was not edited by the user when it matches the release the repository is on, or a version
-published after it (the template can be copied between two releases).
+published after it (the template can be copied between two releases), or when it never changed since
+the repository was created and was published at any time.
 """
 
 import os
@@ -25,6 +26,9 @@ USER_EDITED = ("snapvault.yml", "templates")
 CORE = ("snapvault", "spec", "pyproject.toml", ".github/constraints.txt",
         ".github/workflows/process.yml")
 TIMEOUT = 300
+# Set by Git while it runs a hook or an alias. They would point these commands at other places.
+GIT_PLACES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX",
+              "GIT_NAMESPACE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
 
 
 @dataclass
@@ -43,12 +47,13 @@ class Plan:
 
 def git(folder, *args, data=None, env=None):
     """Run git without prompts and return its output, or raise ValueError with git's message."""
+    inherited = {name: value for name, value in os.environ.items() if name not in GIT_PLACES}
     try:
         result = subprocess.run(
             # The downloaded release is a bare repository, which some Git settings refuse.
             ["git", "-c", "safe.bareRepository=all", *args], cwd=folder, input=data,
             capture_output=True, check=False, timeout=TIMEOUT,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", **(env or {})},
+            env={**inherited, "GIT_TERMINAL_PROMPT": "0", **(env or {})},
         )
     except FileNotFoundError:
         raise ValueError("git is not installed") from None
@@ -118,12 +123,22 @@ def folder_removed(path, mine, base):
                and not any(name.startswith(folder) for name in mine) for folder in folders)
 
 
-def make_plan(mine, base, target, published, user_data, overwrite=False):
+def untouched_files(root, head, source, revision):
+    """Return the files the repository was created with, and those of them that never changed
+    since and were published upstream at any time."""
+    first = git(root, "rev-list", "--max-parents=0", head).decode().split()[-1]
+    created = tree(root, first)
+    mine, published = published_files(root, head), published_files(source, revision)
+    return created, {path for path, entry in created.items()
+                     if mine.get(path) == {entry} and entry in published.get(path, ())}
+
+
+def make_plan(mine, base, target, published, user_data, overwrite=False, created=(), untouched=()):
     """Decide what happens to each file.
 
     mine, base and target map paths to (mode, blob) in the user's repository, in the release it
     was on (None when that is unknown) and in the new release. published holds the versions that
-    came after base.
+    came after base. created and untouched are the results of untouched_files.
     """
     plan = Plan()
     before = base or {}
@@ -135,12 +150,13 @@ def make_plan(mine, base, target, published, user_data, overwrite=False):
         if under(path, USER_EDITED):
             if base is None or old != new:
                 plan.review.append(path)
-        elif have is None and old is None:
+        elif have is None and old is None and path not in created:
             if core or (base is not None and not folder_removed(path, mine, base)):
                 plan.added[path] = new
         elif have is None and not core:
             continue  # The user removed it.
-        elif have != old and have not in published.get(path, ()):
+        elif have is None or not (have == old or have in published.get(path, ())
+                                  or path in untouched):
             if new is None and old is None:
                 continue  # The user's own file under a name that was once used upstream.
             if not core or old == new:
@@ -179,7 +195,7 @@ def check_repository(root):
         raise ValueError("Commit or discard your local changes first")
 
 
-def apply(root, source, plan, target, message):
+def apply(root, head, source, plan, target, message):
     """Commit the planned files.
 
     The commit is built next to the working folder. Git then moves the branch to it, and refuses
@@ -199,7 +215,6 @@ def apply(root, source, plan, target, message):
             raise ValueError("Git was told to ignore changes to this file (assume-unchanged, "
                              f"skip-worktree or sparse checkout), so undo that first: {path}")
 
-    head = git(root, "rev-parse", "HEAD").decode().strip()
     entries = []
     for path in plan.paths:
         mode, blob = target.get(path, ("0", "0" * len(head)))
@@ -213,8 +228,21 @@ def apply(root, source, plan, target, message):
     files = git(root, "write-tree", env=index).decode().strip()
     commit = git(root, "commit-tree", files, "-p", head, "-m", message).decode().strip()
     # Hooks are off: one that stages or rewrites files could put user data in this commit.
-    git(root, "-c", f"core.hooksPath={os.devnull}", "-c", "merge.verifySignatures=false",
-        "merge", "-q", "--ff-only", "--no-squash", "--no-autostash", "--no-overwrite-ignore", commit)
+    try:
+        git(root, "-c", f"core.hooksPath={os.devnull}", "-c", "merge.verifySignatures=false",
+            "merge", "-q", "--ff-only", "--no-squash", "--no-autostash", "--no-overwrite-ignore",
+            commit)
+    except ValueError as error:
+        try:
+            unchanged = not git(root, "status", "--porcelain", "--untracked-files=no").strip()
+        except ValueError:
+            unchanged = False  # The same problem can stop this command too.
+        if unchanged:
+            raise
+        raise ValueError(f"{error}\nThe update stopped halfway. Everything you committed is safe. "
+                         "Solve the problem above, then finish\nthe update with the command below. "
+                         "It discards changes to these files that you did not commit.\n"
+                         f"git reset --hard {commit}") from None
 
 
 def show(title, paths, mark=" "):
@@ -250,8 +278,10 @@ def update(root, to=None, apply_changes=False, overwrite=False, upstream=UPSTREA
             history = f"refs/tags/{tag_name(current)}..refs/tags/{tag}"
         except ValueError:
             base, history = None, f"refs/tags/{tag}"
-        plan = make_plan(tree(root, "HEAD"), base, target, published_files(source, history),
-                         user_data, overwrite)
+        head = git(root, "rev-parse", "HEAD").decode().strip()
+        created, untouched = untouched_files(root, head, source, f"refs/tags/{tag}")
+        plan = make_plan(tree(root, head), base, target, published_files(source, history),
+                         user_data, overwrite, created, untouched)
 
         print(f"This repository: {tag_name(current)}. Release: {tag}.")
         show("Will be added:", plan.added, "+")
@@ -271,7 +301,7 @@ def update(root, to=None, apply_changes=False, overwrite=False, upstream=UPSTREA
         if not apply_changes:
             print("\nNothing was changed yet. Run the command again with --apply to update.")
             return 0
-        apply(root, source, plan, target, f"Update snapvault to {tag}")
+        apply(root, head, source, plan, target, f"Update snapvault to {tag}")
     print("\nUpdated in one new commit. Check it with `git show --stat`, then run `git push`.")
     if any(under(path, (".github/workflows",)) for path in plan.paths):
         print("It changes a workflow file. If GitHub rejects the push, your Git credentials need "

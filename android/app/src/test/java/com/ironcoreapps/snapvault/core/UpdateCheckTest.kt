@@ -105,6 +105,9 @@ class UpdateCheckTest {
         transport.releaseReply = Reply.NetworkError("offline")
         assertNull(UpdateCheck.fetch(transport, TEST_CONFIG))
         assertTrue(transport.gets.isEmpty())
+        transport.releaseReply = release("v0.3.0")
+        transport.getOverride = { Reply.NetworkError("offline") }
+        assertNull(UpdateCheck.fetch(transport, TEST_CONFIG))
     }
 
     @Test
