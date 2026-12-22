@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -33,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -40,8 +42,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ironcoreapps.snapvault.R
+import com.ironcoreapps.snapvault.core.OutdatedParts
 import com.ironcoreapps.snapvault.core.SizeMath
 import com.ironcoreapps.snapvault.core.TokenLink
+import com.ironcoreapps.snapvault.core.UpdateCheck
 import com.ironcoreapps.snapvault.data.Settings
 
 /** A line of feedback under the buttons. */
@@ -61,6 +65,9 @@ fun SettingsScreen(
     message: UiMessage?,
     save: (repository: String, branch: String, token: String, maxFileMb: Int) -> Unit,
     test: (repository: String, branch: String, token: String) -> Unit,
+    outdated: OutdatedParts?,
+    checkUpdates: Boolean,
+    setCheckUpdates: (Boolean) -> Unit,
 ) {
     // Unsaved edits survive the trip to the browser; the token is deliberately NOT saveable.
     var repository by rememberSaveable { mutableStateOf(settings.repository) }
@@ -69,15 +76,16 @@ fun SettingsScreen(
     var maxMb by rememberSaveable { mutableStateOf(settings.maxFileMb.toString()) }
     val hasSavedToken = remember { settings.token.isNotEmpty() }
     val context = LocalContext.current
-    val openTokenPage = {
+    val openPage = { url: String, noBrowser: Int ->
         try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TokenLink.url(repository))))
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, R.string.token_no_browser, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, noBrowser, Toast.LENGTH_LONG).show()
         } catch (_: SecurityException) {
-            Toast.makeText(context, R.string.token_no_browser, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, noBrowser, Toast.LENGTH_LONG).show()
         }
     }
+    val openTokenPage = { openPage(TokenLink.url(repository), R.string.token_no_browser) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -95,6 +103,28 @@ fun SettingsScreen(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            outdated?.let { parts ->
+                Surface(
+                    onClick = { openPage(UpdateCheck.RELEASES_PAGE, R.string.update_no_browser) },
+                    color = Palette.card,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(R.string.update_title, parts.latest),
+                            color = Palette.accent,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        val explanation = when {
+                            parts.app && parts.repository -> R.string.update_both
+                            parts.app -> R.string.update_app
+                            else -> R.string.update_repository
+                        }
+                        Text(stringResource(explanation), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             OutlinedTextField(
                 value = repository,
                 onValueChange = { repository = it },
@@ -182,6 +212,17 @@ fun SettingsScreen(
                     )
                     Text(stringResource(R.string.how_queue), color = Palette.muted, style = MaterialTheme.typography.bodySmall)
                 }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.update_setting), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.update_setting_hint),
+                        color = Palette.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = checkUpdates, onCheckedChange = setCheckUpdates)
             }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = back, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }

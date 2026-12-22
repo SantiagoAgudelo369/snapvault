@@ -25,7 +25,9 @@ import com.ironcoreapps.snapvault.core.LOG_TAG
 import com.ironcoreapps.snapvault.core.OkHttpGitHubTransport
 import com.ironcoreapps.snapvault.core.ProcessingCheck
 import com.ironcoreapps.snapvault.core.RepoConfig
+import com.ironcoreapps.snapvault.core.OutdatedParts
 import com.ironcoreapps.snapvault.core.RepoSpec
+import com.ironcoreapps.snapvault.core.UpdateCheck
 import com.ironcoreapps.snapvault.core.UploadNotification
 import com.ironcoreapps.snapvault.core.UploadWorker
 import com.ironcoreapps.snapvault.data.QueueRecord
@@ -60,6 +62,8 @@ class MainActivity : ComponentActivity() {
     private var configured by mutableStateOf(false)
     private var testing by mutableStateOf(false)
     private var settingsMessage by mutableStateOf<UiMessage?>(null)
+    private var outdated by mutableStateOf<OutdatedParts?>(null)
+    private var checkUpdates by mutableStateOf(true)
     private lateinit var noteDraft: NoteDraft
     private lateinit var settings: Settings
 
@@ -84,6 +88,8 @@ class MainActivity : ComponentActivity() {
         noteDraft = ViewModelProvider(this)[NoteDraft::class.java]
         settings = Settings(applicationContext)
         configured = settings.isConfigured
+        checkUpdates = settings.checkUpdates
+        lookForUpdates()
         UploadNotification.ensureChannel(applicationContext)
         askNotificationPermission()
         sweepLeftovers()
@@ -116,6 +122,9 @@ class MainActivity : ComponentActivity() {
                         message = settingsMessage,
                         save = ::saveSettings,
                         test = ::testConnection,
+                        outdated = outdated,
+                        checkUpdates = checkUpdates,
+                        setCheckUpdates = ::changeUpdateCheck,
                     )
                 } else {
                     QueueScreen(
@@ -186,6 +195,40 @@ class MainActivity : ComponentActivity() {
     private suspend fun checkProcessing() {
         val flagged = withContext(Dispatchers.IO) { runCatching { ProcessingCheck.run(applicationContext) }.getOrDefault(0) }
         if (flagged > 0) refresh()
+    }
+
+    /** Shows what the last check found, and asks GitHub again when that is more than a day old. */
+    private fun lookForUpdates() {
+        if (!settings.checkUpdates) {
+            outdated = null
+            return
+        }
+        showOutdated()
+        val now = System.currentTimeMillis() / 1000
+        if (!UpdateCheck.isDue(settings.lastUpdateCheck, now)) return
+        settings.lastUpdateCheck = now
+        lifecycleScope.launch {
+            val asked = settings.repository to settings.branch
+            val found = withContext(Dispatchers.IO) {
+                runCatching { UpdateCheck.fetch(OkHttpGitHubTransport(), settings.config()) }.getOrNull()
+            }
+            if (found == null) settings.lastUpdateCheck = 0 // Offline: ask again the next time the app opens.
+            // Offline or rate limited, or another repository was set meanwhile: keep what is known.
+            if (found?.latest == null || asked != settings.repository to settings.branch) return@launch
+            settings.knownVersions = found
+            if (settings.checkUpdates) showOutdated()
+        }
+    }
+
+    private fun showOutdated() {
+        val app = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
+        outdated = UpdateCheck.outdated(settings.knownVersions, app)
+    }
+
+    private fun changeUpdateCheck(enabled: Boolean) {
+        settings.checkUpdates = enabled
+        checkUpdates = enabled
+        lookForUpdates()
     }
 
     private fun refresh() {

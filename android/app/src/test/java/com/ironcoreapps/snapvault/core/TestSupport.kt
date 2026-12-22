@@ -67,6 +67,9 @@ class FakeTransport : GitHubTransport {
     override fun getRepository(config: RepoConfig): Reply = repositoryReply
     override fun getBranch(config: RepoConfig): Reply = branchReply
 
+    var releaseReply: Reply = Reply.NetworkError("offline")
+    override fun getLatestRelease(): Reply = releaseReply
+
     fun bytesOf(path: String): ByteArray = attempts.last { it.path == path && it.reply is Reply.Http && it.reply.code in 200..299 }.bytes
 }
 

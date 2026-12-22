@@ -106,6 +106,13 @@
     <string name="test_read_only">Depo bulundu ama bu hesabın yalnız okuma izni var.</string>
     <string name="test_unverified">Depoya ulaşıldı ama yazma izni doğrulanamadı.</string>
     <string name="test_branch_missing">Depo bulundu ama \"%1$s\" dalı yok.</string>
+    <string name="update_title">snapvault %1$s çıktı</string>
+    <string name="update_app">Bu uygulama eski. Sürüm sayfasını açmak için dokun.</string>
+    <string name="update_repository">Depon eski; yeni siteler ve düzeltmeler notlarına yansımıyor. Sürüm sayfasını açmak için dokun.</string>
+    <string name="update_both">Bu uygulama ve depon eski. İkisi ayrı ayrı güncellenir. Sürüm sayfasını açmak için dokun.</string>
+    <string name="update_no_browser">Tarayıcı bulunamadı. github.com/bilalfarukozdemir/snapvault/releases adresini kendin aç.</string>
+    <string name="update_setting">Yeni sürümleri denetle</string>
+    <string name="update_setting_hint">GitHub\'a günde en çok bir kez sorar. Hiçbir şey indirilmez ya da kurulmaz.</string>
 
     <string name="toast_saved">Kaydedildi — gönderim için sırada</string>
     <string name="toast_note_saved">Not kaydedildi — gönderim için sırada</string>

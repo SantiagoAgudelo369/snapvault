@@ -127,6 +127,17 @@ phone, revoke the token on GitHub.
 4. Share a link from any app and choose **snapvault**, or select text and choose
    **Send to snapvault**, or use the **Note** button inside the app.
 
+## New versions
+
+At most once a day, when you open the app, it asks GitHub for the latest snapvault release. If
+the app, your repository or both are older, Settings shows a notice that opens the release page.
+Nothing is downloaded or installed, and the request for the release carries no token or user data.
+The repository version is read from `pyproject.toml` in your repository with your own token.
+
+The app and your repository are updated separately. See
+[Update your repository](../README.md#update-your-repository). After an update the notice can stay
+until the next daily check. Turn off **Check for new versions** in Settings to stop asking.
+
 ## Project layout
 
 ```

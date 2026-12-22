@@ -112,6 +112,13 @@
     <string name="test_read_only">Repository found, but this account only has read access.</string>
     <string name="test_unverified">Repository reachable, but push access could not be confirmed.</string>
     <string name="test_branch_missing">Repository found, but the branch \"%1$s\" does not exist.</string>
+    <string name="update_title">snapvault %1$s is available</string>
+    <string name="update_app">This app is older. Tap to open the release page.</string>
+    <string name="update_repository">Your repository is older, so new sites and fixes are missing from your notes. Tap to open the release page.</string>
+    <string name="update_both">This app and your repository are older. They are updated separately. Tap to open the release page.</string>
+    <string name="update_no_browser">No browser found. Open github.com/bilalfarukozdemir/snapvault/releases yourself.</string>
+    <string name="update_setting">Check for new versions</string>
+    <string name="update_setting_hint">Asks GitHub at most once a day. Nothing is downloaded or installed.</string>
 
     <!-- Toasts -->
     <string name="toast_saved">Saved — queued for upload</string>

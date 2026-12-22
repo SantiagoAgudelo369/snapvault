@@ -46,6 +46,13 @@ class OkHttpGitHubTransport(
         return execute(base(config, url).get().build())
     }
 
+    override fun getLatestRelease(): Reply {
+        val url = HttpUrl.Builder().scheme("https").host(apiHost)
+            .addPathSegments("repos/bilalfarukozdemir/snapvault/releases/latest").build()
+        // The body holds the release notes, which can be longer than MAX_BODY.
+        return execute(anonymous(url).get().build(), MAX_CONTENTS_BODY)
+    }
+
     private fun repoUrl(config: RepoConfig): HttpUrl.Builder =
         HttpUrl.Builder().scheme("https").host(apiHost)
             .addPathSegment("repos").addPathSegment(config.owner).addPathSegment(config.repo)
@@ -56,9 +63,11 @@ class OkHttpGitHubTransport(
         return builder.build()
     }
 
-    private fun base(config: RepoConfig, url: HttpUrl): Request.Builder = Request.Builder()
+    private fun base(config: RepoConfig, url: HttpUrl): Request.Builder =
+        anonymous(url).header("Authorization", "Bearer ${config.token}")
+
+    private fun anonymous(url: HttpUrl): Request.Builder = Request.Builder()
         .url(url)
-        .header("Authorization", "Bearer ${config.token}")
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", API_VERSION)
         .header("User-Agent", USER_AGENT)

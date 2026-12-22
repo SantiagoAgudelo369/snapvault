@@ -35,4 +35,7 @@ interface GitHubTransport {
 
     /** `GET /repos/{owner}/{repo}/branches/{branch}`: 404 if the branch does not exist. */
     fun getBranch(config: RepoConfig): Reply
+
+    /** The latest public snapvault release. Sent without the user's token or any other user data. */
+    fun getLatestRelease(): Reply
 }

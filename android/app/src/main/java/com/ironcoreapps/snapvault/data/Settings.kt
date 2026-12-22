@@ -2,6 +2,7 @@ package com.ironcoreapps.snapvault.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.ironcoreapps.snapvault.core.KnownVersions
 import com.ironcoreapps.snapvault.core.RepoConfig
 import com.ironcoreapps.snapvault.core.RepoSpec
 import com.ironcoreapps.snapvault.core.SizeMath
@@ -35,6 +36,31 @@ class Settings(context: Context) {
     var token: String
         get() = vault.load().orEmpty()
         set(value) = vault.save(value)
+
+    /** Whether the app may look for new snapvault releases. */
+    var checkUpdates: Boolean
+        get() = prefs.getBoolean("check_updates", true)
+        set(value) = prefs.edit().putBoolean("check_updates", value).apply()
+
+    /** Epoch seconds of the last look for a release, successful or not. */
+    var lastUpdateCheck: Long
+        get() = prefs.getLong("last_update_check", 0)
+        set(value) = prefs.edit().putLong("last_update_check", value).apply()
+
+    /** Result of the last check. The repository version only counts for the repository it was read from. */
+    var knownVersions: KnownVersions
+        get() = KnownVersions(
+            prefs.getString("latest_release", null),
+            prefs.getString("repository_version", null)
+                ?.takeIf { prefs.getString("repository_version_of", null) == target },
+        )
+        set(value) = prefs.edit()
+            .putString("latest_release", value.latest)
+            .putString("repository_version", value.repository)
+            .putString("repository_version_of", target)
+            .apply()
+
+    private val target: String get() = "$repository@$branch"
 
     /** Complete configuration, or null while repository or token is missing/invalid. */
     fun config(): RepoConfig? {
