@@ -163,6 +163,14 @@ def plain(node):
     return "".join(plain(child) for child in node.children)
 
 
+def image_text(node):
+    """Join the alt texts of the visible images inside node."""
+    if isinstance(node, str) or is_hidden(node):
+        return ""
+    alt = (node.attrs.get("alt") or "") if node.tag == "img" else ""
+    return " ".join(filter(None, [alt.strip(), *(image_text(child) for child in node.children)]))
+
+
 def inline(node, url):
     if isinstance(node, str):
         normalized = " ".join(node.split())
@@ -176,7 +184,11 @@ def inline(node, url):
     if node.tag == "br":
         return [LineBreak()]
     if node.tag == "a":
-        return [Link(plain(node), urljoin(url, node.attrs.get("href") or ""))]
+        if not (node.attrs.get("href") or "").strip():
+            # A named anchor such as <a id="notes"> is a position in the page, not a link.
+            return [item for child in node.children for item in inline(child, url)]
+        text = plain(node)
+        return [Link(text if text.strip() else image_text(node), urljoin(url, node.attrs["href"]))]
     if node.tag == "img":
         src = (node.attrs.get("src") or "").strip()
         if "alt" in node.attrs and not (node.attrs["alt"] or "").strip():

@@ -204,6 +204,18 @@ def test_long_ancestor_class_is_parsed_once():
     assert parser.main.children == ["visible"]
 
 
+def test_links_without_text():
+    _, body = parse_article(
+        "<main><p><a name='top'></a>Start <a id='x'><b>here</b></a></p>"
+        "<p><a href='/full.png'><img src='/small.png' alt='Diagram'></a></p>"
+        "<p><a href='/full.png'><img src='/small.png' alt='Diagram'> Caption</a></p></main>"
+    )
+    assert body == (
+        "Start **here**\n\n[Diagram](<https://example.org/full.png>)\n\n"
+        "[Caption](<https://example.org/full.png>)"
+    )
+
+
 def test_deep_svg_preserves_article_text():
     _, body = parse_article(
         "<main><p>before</p><svg>" + "<g>" * 300 + "<text>hidden</text>"
