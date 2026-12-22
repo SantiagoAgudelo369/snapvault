@@ -2,7 +2,7 @@ import re
 from urllib.parse import urlsplit
 
 from snapvault.models import Note, fallback_title, fetch_warning
-from snapvault.render import Link, Paragraph, Text
+from snapvault.render import Image, Link, Paragraph, Text
 
 PRIORITY = 10
 
@@ -11,6 +11,18 @@ def matches(capture):
     return capture["kind"] == "url" and urlsplit(capture["url"]).hostname in {
         "x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"
     }
+
+
+def photos(tweet):
+    media = tweet.get("media")
+    items = media.get("photos") if isinstance(media, dict) else None
+    result = []
+    for item in items if isinstance(items, list) else []:
+        url = item.get("url") if isinstance(item, dict) else None
+        if isinstance(url, str) and url:
+            alt = item.get("altText")
+            result.append(Paragraph([Image(url, alt if isinstance(alt, str) and alt else "Photo")]))
+    return result
 
 
 def extract(capture, ctx):
@@ -33,7 +45,8 @@ def extract(capture, ctx):
         if not all(isinstance(value, str) for value in (name, text)) or not name.strip():
             raise ValueError("Invalid post")
         screen_name = author.get("screen_name", "")
-        return Note(f"Post by {name}", [Paragraph([Text(text)])], {
+        body = [Paragraph([Text(text)])] if text.strip() else []
+        return Note(f"Post by {name}", body + photos(tweet), {
             "author": screen_name if isinstance(screen_name, str) else ""
         })
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
