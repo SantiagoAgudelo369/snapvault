@@ -202,6 +202,26 @@ def test_moderate_overflow_still_parses():
     assert body.endswith("after")
 
 
+def test_content_hidden_by_the_page_is_skipped():
+    _, body = parse_article(
+        "<main hidden><p>secret</p></main><main><p>Text<span hidden>secret</span></p>"
+        "<div hidden><p>secret</p></div><div hidden=''>secret</div>"
+        "<select><option>secret</option></select><textarea>secret</textarea>"
+        "<div hidden='until-found'><p>Collapsed answer</p></div>"
+        "</main>"
+    )
+    assert body == "Text\n\nCollapsed answer"
+
+
+@pytest.mark.parametrize("html", [
+    "<body aria-hidden='true'><main><p>whole page</p></main></body>",
+    ("<body><div id=root aria-hidden='true'><main><p>whole page</p></main></div>"
+     "<div role=dialog>cookies</div></body>"),
+])
+def test_page_behind_an_open_dialog_is_kept(html):
+    assert parse_article(html)[1] == "whole page"
+
+
 def test_article_blocks_inside_wrappers():
     _, body = parse_article(
         "<main><table><tr><td><pre>code</pre></td></tr></table>"
