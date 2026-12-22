@@ -118,8 +118,10 @@ git push
 - `inbox/`, `processed/`, your notes and `.snapvault/` are never touched.
 - `snapvault.yml` and `templates/` stay as they are. The command tells you when a release
   changes them.
-- Files you edited are kept. If you edited the processor itself and the release changes the
-  same file, the update stops and lists it.
+- Files you edited or removed stay that way. If you did that to the processor itself and the
+  release changes the same file, the update stops and lists it.
+- Nothing that is not committed is overwritten; the update stops instead. Git hooks do not run
+  for the update commit.
 - Use `--to v0.3.0` to choose a release. To undo an update, revert its commit.
 
 **Repositories created before v0.3.0 do not have this command yet.** Run it once from a copy

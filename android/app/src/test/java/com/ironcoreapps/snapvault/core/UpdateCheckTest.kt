@@ -63,6 +63,8 @@ class UpdateCheckTest {
         assertFalse(UpdateCheck.isDue(now - day + 1, now))
         assertTrue(UpdateCheck.isDue(now - day, now))
         assertTrue("clock moved back", UpdateCheck.isDue(now + 1, now))
+        assertFalse(UpdateCheck.isDue(UpdateCheck.retryLater(now), now + 3599))
+        assertTrue(UpdateCheck.isDue(UpdateCheck.retryLater(now), now + 3600))
     }
 
     @Test

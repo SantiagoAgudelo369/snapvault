@@ -206,15 +206,17 @@ class MainActivity : ComponentActivity() {
         showOutdated()
         val now = System.currentTimeMillis() / 1000
         if (!UpdateCheck.isDue(settings.lastUpdateCheck, now)) return
-        settings.lastUpdateCheck = now
+        // Counts as today's check only once GitHub answers. Until then (offline, screen closed) wait an hour.
+        settings.lastUpdateCheck = UpdateCheck.retryLater(now)
         lifecycleScope.launch {
             val asked = settings.repository to settings.branch
             val found = withContext(Dispatchers.IO) {
                 runCatching { UpdateCheck.fetch(OkHttpGitHubTransport(), settings.config()) }.getOrNull()
             }
-            if (found == null) settings.lastUpdateCheck = 0 // Offline: ask again the next time the app opens.
-            // Offline or rate limited, or another repository was set meanwhile: keep what is known.
-            if (found?.latest == null || asked != settings.repository to settings.branch) return@launch
+            // Another repository was set meanwhile, which started its own check.
+            if (found == null || asked != settings.repository to settings.branch) return@launch
+            settings.lastUpdateCheck = now
+            if (found.latest == null) return@launch // For example rate limited: keep what is known.
             settings.knownVersions = found
             if (settings.checkUpdates) showOutdated()
         }
@@ -290,11 +292,14 @@ class MainActivity : ComponentActivity() {
         }
         if (settingsMessage != null || spec == null) return
 
+        val before = settings.repository to settings.branch
         settings.repository = "${spec.first}/${spec.second}"
         settings.branch = branchName
         settings.maxFileMb = maxFileMb
         if (typedToken.isNotEmpty()) settings.token = typedToken
         configured = settings.isConfigured
+        if (before != settings.repository to settings.branch) settings.lastUpdateCheck = 0
+        lookForUpdates()
         settingsOpen = false
         Toast.makeText(this, R.string.toast_settings_saved, Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {

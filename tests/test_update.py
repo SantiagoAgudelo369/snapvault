@@ -55,6 +55,12 @@ def create(folder, files):
     return folder
 
 
+def release(folder, version):
+    write(folder, {"pyproject.toml": f'[project]\nname = "snapvault"\nversion = "{version}"\n'})
+    commit(folder)
+    git(folder, "tag", f"v{version}")
+
+
 @pytest.fixture
 def upstream(tmp_path):
     folder = create(tmp_path / "upstream", OLD)
@@ -131,8 +137,7 @@ def test_repository_made_between_releases(upstream, mine):
 
 def test_settings_and_templates_are_reported_and_kept(upstream, mine, capsys):
     write(upstream, {"snapvault.yml": "after_process: move\n", "templates/extra.md": "extra\n"})
-    commit(upstream)
-    git(upstream, "tag", "v0.3.0")
+    release(upstream, "0.3.0")
     write(mine, {"templates/default.md": "my template\n"})
     commit(mine)
     assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
@@ -243,24 +248,113 @@ def test_symlinked_folder_is_refused(upstream, mine, tmp_path):
     os.symlink(outside, mine / "snapvault/linked")
     commit(mine)
     write(upstream, {"snapvault/linked/file.py": "x\n"})
-    commit(upstream)
-    git(upstream, "tag", "v0.3.0")
+    release(upstream, "0.3.0")
     with pytest.raises(ValueError, match="Symbolic links"):
         update(mine, apply_changes=True, upstream=str(upstream))
     assert list(outside.iterdir()) == []
 
 
-def test_failed_commit_restores_everything(upstream, mine):
+def refused(upstream, mine, match, **options):
+    """The update must fail and leave the commit, the index and the files alone."""
+    before, head = git(mine, "status", "--porcelain", "--ignored"), git(mine, "rev-parse", "HEAD")
+    with pytest.raises(ValueError, match=match):
+        update(mine, apply_changes=True, upstream=str(upstream), **options)
+    assert git(mine, "rev-parse", "HEAD") == head
+    assert git(mine, "status", "--porcelain", "--ignored") == before
+
+
+def test_failure_changes_nothing(upstream, mine, monkeypatch):
+    real = updater.git
+
+    def fail(folder, *args, **options):
+        if "merge" in args:
+            raise ValueError("git merge failed")
+        return real(folder, *args, **options)
+
+    monkeypatch.setattr(updater, "git", fail)
     before = files(mine)
-    hook = mine / ".git/hooks/pre-commit"
-    hook.parent.mkdir(exist_ok=True)
-    hook.write_text("#!/bin/sh\nexit 1\n")
-    hook.chmod(0o755)
-    with pytest.raises(ValueError, match="git commit failed"):
-        update(mine, apply_changes=True, upstream=str(upstream))
+    refused(upstream, mine, "git merge failed")
     assert files(mine) == before
-    assert not (mine / "snapvault/added.py").exists()
-    assert git(mine, "status", "--porcelain") == ""
+
+
+def test_hooks_cannot_add_or_delete_user_files(upstream, mine):
+    write(mine, {"notes/draft.md": "not in git yet\n"})
+    for name in ("pre-commit", "post-merge", "post-checkout"):
+        hook = mine / ".git/hooks" / name
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\ngit add -A\nexit 1\n")
+        hook.chmod(0o755)
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    assert (mine / "notes/draft.md").read_text() == "not in git yet\n"
+    assert git(mine, "status", "--porcelain", "-uall") == "?? notes/draft.md"
+    assert "draft" not in git(mine, "show", "--stat", "HEAD")
+
+
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_changes_hidden_from_git_are_not_lost(upstream, mine, flag):
+    git(mine, "update-index", flag, "snapvault/core.py")
+    (mine / "snapvault/core.py").write_text("hidden edit\n")
+    refused(upstream, mine, "undo that first: snapvault/core.py")
+    assert (mine / "snapvault/core.py").read_text() == "hidden edit\n"
+
+
+def test_ignored_files_in_the_way_are_not_lost(upstream, mine):
+    write(upstream, {"snapvault/more/file.py": "x\n"})
+    release(upstream, "0.3.0")
+    write(mine, {".gitignore": "snapvault/more\n"})
+    commit(mine)
+    (mine / "snapvault/more").write_text("ignored\n")
+    refused(upstream, mine, "in the way: snapvault/more")
+    assert (mine / "snapvault/more").read_text() == "ignored\n"
+
+
+def test_going_back_to_an_older_version_is_an_edit(upstream, mine, capsys):
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    write(mine, {"snapvault/core.py": "old\n", "README.md": "old readme\n"})
+    commit(mine)
+    write(upstream, {"snapvault/core.py": "newer\n", "README.md": "newer readme\n"})
+    release(upstream, "0.3.0")
+    capsys.readouterr()
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 1
+    assert "! snapvault/core.py" in capsys.readouterr().out
+    assert update(mine, apply_changes=True, overwrite=True, upstream=str(upstream)) == 0
+    assert (mine / "snapvault/core.py").read_text() == "newer\n"
+    assert (mine / "README.md").read_text() == "old readme\n"
+
+
+def test_removed_processor_file_is_not_restored_silently(upstream, mine, capsys):
+    git(mine, "rm", "-q", "snapvault/core.py", ".github/workflows/process.yml")
+    commit(mine)
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 1
+    assert "! snapvault/core.py" in capsys.readouterr().out
+    assert update(mine, apply_changes=True, overwrite=True, upstream=str(upstream)) == 0
+    assert (mine / "snapvault/core.py").read_text() == "new\n"
+    assert not (mine / ".github/workflows/process.yml").exists()  # The release did not change it.
+
+
+def test_file_modes_are_compared(upstream, mine):
+    git(upstream, "update-index", "--chmod=+x", "docs/guide.md", "snapvault/core.py")
+    git(upstream, "commit", "-q", "-m", "modes")
+    git(upstream, "reset", "-q", "--hard")
+    release(upstream, "0.3.0")
+    (mine / "README.md").chmod(0o755)
+    commit(mine)
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
+    assert git(mine, "ls-files", "-s", "docs/guide.md").startswith("100755")
+    assert git(mine, "ls-files", "-s", "README.md").startswith("100755")
+    assert (mine / "README.md").read_text() == "old readme\n"
+
+
+def test_release_must_contain_its_own_version(upstream, mine):
+    git(upstream, "tag", "v0.9.0")
+    refused(upstream, mine, "v0.9.0 does not contain the version")
+
+
+def test_strict_bare_repository_setting(upstream, mine, tmp_path, monkeypatch):
+    config = tmp_path / "gitconfig"
+    config.write_text("[safe]\n\tbareRepository = explicit\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    assert update(mine, apply_changes=True, upstream=str(upstream)) == 0
 
 
 def test_unknown_old_release_does_not_guess():

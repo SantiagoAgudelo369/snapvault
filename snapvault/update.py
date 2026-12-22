@@ -1,7 +1,8 @@
 """Move a repository created from the template to a snapvault release.
 
-The repository shares no history with this one, so every file is compared by its Git blob: a file
-that matches any version published upstream was not edited by the user and can be replaced.
+The repository shares no history with this one, so every file is compared by its Git blob and mode.
+A file was not edited by the user when it matches the release the repository is on, or a version
+published after it (the template can be copied between two releases).
 """
 
 import os
@@ -12,7 +13,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from snapvault.processor import _atomic, inside, load_config, log_text
+from snapvault.processor import inside, load_config, log_text
 
 UPSTREAM = "https://github.com/bilalfarukozdemir/snapvault"
 VERSION = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
@@ -40,12 +41,14 @@ class Plan:
         return sorted([*self.added, *self.changed, *self.removed])
 
 
-def git(folder, *args, data=None):
+def git(folder, *args, data=None, env=None):
     """Run git without prompts and return its output, or raise ValueError with git's message."""
     try:
         result = subprocess.run(
-            ["git", *args], cwd=folder, input=data, capture_output=True, check=False,
-            timeout=TIMEOUT, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            # The downloaded release is a bare repository, which some Git settings refuse.
+            ["git", "-c", "safe.bareRepository=all", *args], cwd=folder, input=data,
+            capture_output=True, check=False, timeout=TIMEOUT,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", **(env or {})},
         )
     except FileNotFoundError:
         raise ValueError("git is not installed") from None
@@ -90,18 +93,18 @@ def tree(folder, revision):
     return files
 
 
-def published_blobs(folder, revision):
-    """Return {path: {blob, ...}} for every version of every file up to a revision."""
+def published_files(folder, revision):
+    """Return {path: {(mode, blob), ...}} for every version of every file in a revision range."""
     output = git(folder, "-c", "log.showRoot=true", "log", "-m", "--raw", "--no-abbrev",
                  "--no-renames", "-z", "--format=", revision)
-    blobs = {}
+    files = {}
     tokens = iter(output.split(b"\0"))
     for token in tokens:
         details = token.strip()
         if details.startswith(b":"):
-            blob = details.split()[3].decode()
-            blobs.setdefault(os.fsdecode(next(tokens)), set()).add(blob)
-    return blobs
+            _, mode, _, blob, _ = details.decode().split()
+            files.setdefault(os.fsdecode(next(tokens)), set()).add((mode, blob))
+    return files
 
 
 def under(path, roots):
@@ -118,12 +121,13 @@ def folder_removed(path, mine, base):
 def make_plan(mine, base, target, published, user_data, overwrite=False):
     """Decide what happens to each file.
 
-    mine, base and target map paths to blobs in the user's repository, in the release it was on
-    (None when that is unknown) and in the new release.
+    mine, base and target map paths to (mode, blob) in the user's repository, in the release it
+    was on (None when that is unknown) and in the new release. published holds the versions that
+    came after base.
     """
     plan = Plan()
     before = base or {}
-    for path in sorted(target.keys() | published.keys()):
+    for path in sorted(target.keys() | before.keys() | published.keys()):
         have, old, new = mine.get(path), before.get(path), target.get(path)
         if have == new or under(path, user_data):
             continue
@@ -131,12 +135,12 @@ def make_plan(mine, base, target, published, user_data, overwrite=False):
         if under(path, USER_EDITED):
             if base is None or old != new:
                 plan.review.append(path)
-        elif have is None:
-            # A missing file outside the processor was removed on purpose, unless it is new.
-            if core or (base is not None and old is None
-                        and not folder_removed(path, mine, base)):
+        elif have is None and old is None:
+            if core or (base is not None and not folder_removed(path, mine, base)):
                 plan.added[path] = new
-        elif have not in published.get(path, ()):
+        elif have is None and not core:
+            continue  # The user removed it.
+        elif have != old and have not in published.get(path, ()):
             if new is None and old is None:
                 continue  # The user's own file under a name that was once used upstream.
             if not core or old == new:
@@ -146,7 +150,7 @@ def make_plan(mine, base, target, published, user_data, overwrite=False):
             elif new is None:
                 plan.removed.append(path)
             else:
-                plan.changed[path] = new
+                (plan.added if have is None else plan.changed)[path] = new
         elif new is None:
             plan.removed.append(path)
         else:
@@ -154,9 +158,9 @@ def make_plan(mine, base, target, published, user_data, overwrite=False):
     return plan
 
 
-def project_version(folder):
+def project_version(folder, revision="HEAD"):
     try:
-        project = tomllib.loads(git(folder, "show", "HEAD:pyproject.toml").decode())["project"]
+        project = tomllib.loads(git(folder, "show", f"{revision}:pyproject.toml").decode())["project"]
         if project["name"] != "snapvault":
             raise ValueError
         return parse_version(project["version"])
@@ -175,31 +179,42 @@ def check_repository(root):
         raise ValueError("Commit or discard your local changes first")
 
 
-def apply(root, source, plan, modes, message):
-    """Write the planned files and commit them, or leave the repository as it was."""
-    targets = {path: inside(root, path) for path in plan.paths}
+def apply(root, source, plan, target, message):
+    """Commit the planned files.
+
+    The commit is built next to the working folder. Git then moves the branch to it, and refuses
+    to do so when that would overwrite something that is not committed.
+    """
+    for path in plan.paths:
+        inside(root, path)
     for path in plan.added:
-        if os.path.lexists(targets[path]):
-            raise ValueError(f"An untracked file is in the way: {path}")
-    contents = {path: git(source, "cat-file", "blob", blob)
-                for path, blob in {**plan.added, **plan.changed}.items()}
-    try:
-        for path, content in contents.items():
-            targets[path].parent.mkdir(parents=True, exist_ok=True)
-            _atomic(targets[path], root, lambda stream, content=content: stream.write(content))
-            if modes[path] == "100755":
-                targets[path].chmod(0o755)
-        for path in plan.removed:
-            targets[path].unlink()
-        names = b"".join(os.fsencode(path) + b"\0" for path in plan.paths)
-        git(root, "--literal-pathspecs", "add", "-A", "-f", "--pathspec-from-file=-",
-            "--pathspec-file-nul", data=names)
-        git(root, "commit", "-q", "-m", message)
-    except BaseException:
-        for path in plan.added:
-            targets[path].unlink(missing_ok=True)
-        git(root, "reset", "-q", "--hard", "HEAD")
-        raise
+        # Checked here because Git may replace files that .gitignore covers.
+        for place in (path, *map(str, PurePosixPath(path).parents)):
+            if os.path.lexists(root / place) and (place == path or not (root / place).is_dir()):
+                raise ValueError(f"An untracked file is in the way: {place}")
+    planned = set(plan.paths)
+    for entry in git(root, "ls-files", "-v", "-z").split(b"\0"):
+        flag, path = entry[:1], os.fsdecode(entry[2:])
+        if path in planned and flag != b"H":
+            raise ValueError("Git was told to ignore changes to this file (assume-unchanged, "
+                             f"skip-worktree or sparse checkout), so undo that first: {path}")
+
+    head = git(root, "rev-parse", "HEAD").decode().strip()
+    entries = []
+    for path in plan.paths:
+        mode, blob = target.get(path, ("0", "0" * len(head)))
+        if path in target:
+            content = git(source, "cat-file", "blob", blob)
+            blob = git(root, "hash-object", "-w", "--stdin", data=content).decode().strip()
+        entries.append(f"{mode} {blob}\t".encode() + os.fsencode(path) + b"\0")
+    index = {"GIT_INDEX_FILE": str(source.parent / "index")}
+    git(root, "read-tree", head, env=index)
+    git(root, "update-index", "-z", "--index-info", data=b"".join(entries), env=index)
+    files = git(root, "write-tree", env=index).decode().strip()
+    commit = git(root, "commit-tree", files, "-p", head, "-m", message).decode().strip()
+    # Hooks are off: one that stages or rewrites files could put user data in this commit.
+    git(root, "-c", f"core.hooksPath={os.devnull}", "-c", "merge.verifySignatures=false",
+        "merge", "-q", "--ff-only", "--no-squash", "--no-autostash", "--no-overwrite-ignore", commit)
 
 
 def show(title, paths, mark=" "):
@@ -228,26 +243,25 @@ def update(root, to=None, apply_changes=False, overwrite=False, upstream=UPSTREA
         target = tree(source, f"refs/tags/{tag}")
         if any(mode not in {"100644", "100755"} for mode, _ in target.values()):
             raise ValueError(f"{tag} contains files that cannot be copied")
+        if project_version(source, f"refs/tags/{tag}") != version:
+            raise ValueError(f"{tag} does not contain the version it is named after")
         try:
             base = tree(source, f"refs/tags/{tag_name(current)}")
+            history = f"refs/tags/{tag_name(current)}..refs/tags/{tag}"
         except ValueError:
-            base = None
-
-        def blobs(files):
-            return None if files is None else {path: blob for path, (_, blob) in files.items()}
-
-        plan = make_plan(blobs(tree(root, "HEAD")), blobs(base), blobs(target),
-                         published_blobs(source, f"refs/tags/{tag}"), user_data, overwrite)
+            base, history = None, f"refs/tags/{tag}"
+        plan = make_plan(tree(root, "HEAD"), base, target, published_files(source, history),
+                         user_data, overwrite)
 
         print(f"This repository: {tag_name(current)}. Release: {tag}.")
         show("Will be added:", plan.added, "+")
         show("Will be updated:", plan.changed, "~")
         show("Will be removed:", plan.removed, "-")
-        show("You edited these, so they stay as they are:", plan.kept)
+        show("You edited or removed these, so they stay as they are:", plan.kept)
         show(f"Your settings and templates stay as they are. {tag} changes these; compare them at\n"
              f"{UPSTREAM}/tree/{tag}", plan.review)
         if plan.blocked:
-            show(f"You edited these processor files, and {tag} changes them too:", plan.blocked, "!")
+            show(f"You edited or removed these processor files, and {tag} changes them too:", plan.blocked, "!")
             print("\nNothing was changed. Move your edits elsewhere, or add --overwrite to replace "
                   "these files\nwith the release. Your version stays in the Git history.")
             return 1
@@ -257,8 +271,7 @@ def update(root, to=None, apply_changes=False, overwrite=False, upstream=UPSTREA
         if not apply_changes:
             print("\nNothing was changed yet. Run the command again with --apply to update.")
             return 0
-        apply(root, source, plan, {path: mode for path, (mode, _) in target.items()},
-              f"Update snapvault to {tag}")
+        apply(root, source, plan, target, f"Update snapvault to {tag}")
     print("\nUpdated in one new commit. Check it with `git show --stat`, then run `git push`.")
     if any(under(path, (".github/workflows",)) for path in plan.paths):
         print("It changes a workflow file. If GitHub rejects the push, your Git credentials need "

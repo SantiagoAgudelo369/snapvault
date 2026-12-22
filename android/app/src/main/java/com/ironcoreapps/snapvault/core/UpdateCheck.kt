@@ -18,6 +18,7 @@ object UpdateCheck {
 
     const val RELEASES_PAGE = "https://github.com/bilalfarukozdemir/snapvault/releases/latest"
     private const val INTERVAL_SECONDS = 24L * 60 * 60
+    private const val RETRY_SECONDS = 60L * 60
     private const val VERSION_FILE = "pyproject.toml"
 
     private val VERSION = Regex("^v?(\\d{1,6})\\.(\\d{1,6})\\.(\\d{1,6})$")
@@ -26,6 +27,9 @@ object UpdateCheck {
 
     /** At most once a day. A clock that was moved back does not block the check for good. */
     fun isDue(lastCheck: Long, now: Long): Boolean = now - lastCheck !in 0 until INTERVAL_SECONDS
+
+    /** The last check to store so that the next one is due in an hour. */
+    fun retryLater(now: Long): Long = now - INTERVAL_SECONDS + RETRY_SECONDS
 
     /**
      * Call from an IO dispatcher. [config] is null until the repository is set up. Returns null when
