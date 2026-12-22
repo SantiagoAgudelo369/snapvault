@@ -7,7 +7,3 @@ Read the [contributor guide](../CONTRIBUTING.md) before you start.
 
 New extractors should include an anonymized fixture and test matching, successful
 extraction and fallback offline.
-
-## Larger ideas
-
-- Reddit post metadata extractor with reliable access and blocked-request fallback.

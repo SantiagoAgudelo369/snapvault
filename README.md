@@ -9,6 +9,11 @@ GitHub Actions extracts the content and saves the notes without a separate serve
 - **Python:** try the processor locally in five minutes using the commands below.
 - **iOS and desktop:** on the roadmap.
 
+> **Want to contribute?** If you know some Python, you can add support for a new
+> site in about 20 minutes. No Android setup is needed. Pick a
+> [good first issue](https://github.com/bilalfarukozdemir/snapvault/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
+> and follow the [step-by-step guide](CONTRIBUTING.md).
+
 ![Android share flow from a link to a generated Markdown note](docs/images/demo.gif)
 
 ```mermaid
@@ -133,4 +138,8 @@ The `user_agent` setting overrides the default HTTP identification header.
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and pick a [good first issue](docs/good-first-issues.md).
+Thanks to everyone who has contributed:
+
+[![snapvault contributors](https://contrib.rocks/image?repo=bilalfarukozdemir/snapvault)](https://github.com/bilalfarukozdemir/snapvault/graphs/contributors)
+
 Licensed under [MIT](LICENSE).
