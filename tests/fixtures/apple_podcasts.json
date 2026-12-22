@@ -1,0 +1,14 @@
+{
+  "resultCount": 1,
+  "results": [
+    {
+      "wrapperType": "track",
+      "kind": "podcast",
+      "collectionId": 123456789,
+      "artistName": "Example Publisher",
+      "collectionName": "Sample Podcast Show",
+      "feedUrl": "https://example.org/podcast/feed.xml",
+      "primaryGenreName": "News"
+    }
+  ]
+}
