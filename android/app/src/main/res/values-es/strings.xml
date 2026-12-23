@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">snapvault</string>
+    <string name="process_text_label">Enviar a snapvault</string>
+
+    <!-- Common -->
+    <string name="action_save">Guardar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_back">Atrás</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_send_now">Enviar ahora</string>
+    <string name="action_settings">Ajustes</string>
+    <string name="action_refresh">Actualizar</string>
+    <string name="loading">Cargando…</string>
+
+    <!-- Queue screen -->
+    <string name="filter_show_all">Mostrar todo</string>
+    <string name="filter_unsent_only">Solo sin enviar</string>
+    <string name="fab_note">Nota</string>
+    <string name="summary_queued">%1$d en cola</string>
+    <string name="summary_failed">" · %1$d con error"</string>
+    <string name="summary_in_repo">" · %1$d en el repo"</string>
+    <string name="hint_not_configured">Falta el repositorio o el token. Abre Ajustes (el envío está desactivado).</string>
+    <string name="hint_errors">Una captura con error tiene \"Reintentar\"; si la eliminas, se descarta.</string>
+    <string name="hint_sending">Enviando. Reducir un video largo puede tardar unos minutos; sigue el avance en la notificación.</string>
+    <string name="hint_queued">Las subidas corren en segundo plano; las capturas sin conexión esperan en la cola.</string>
+    <string name="hint_all_sent">Todo está en el repositorio. Las capturas subidas son de solo lectura; toca una para ver los detalles.</string>
+    <string name="filter_banner">Filtro: solo sin enviar (%1$d/%2$d)</string>
+    <string name="no_unsent">No hay nada sin enviar.</string>
+    <string name="empty_title">La cola está vacía</string>
+    <string name="empty_body">Comparte algo y elige snapvault, o toca Nota abajo a la derecha.</string>
+    <string name="empty_not_configured">Para enviar capturas, abre Ajustes (arriba a la derecha) e ingresa el repositorio y el token.</string>
+    <string name="record_default_title">Captura</string>
+    <string name="label_note">Nota: %1$s</string>
+    <string name="processing_failed">Falló el procesamiento. Mira ERROR.md en inbox/%1$s</string>
+
+    <string name="status_queued">En cola</string>
+    <string name="status_sending">Enviando</string>
+    <string name="status_error">Error</string>
+    <string name="status_in_repo">En el repo</string>
+
+    <string name="type_text">texto</string>
+    <string name="type_image">imagen</string>
+    <string name="type_video">video</string>
+    <string name="type_audio">audio</string>
+    <string name="type_pdf">PDF</string>
+    <string name="type_file">archivo</string>
+
+    <!-- Detail screen -->
+    <string name="detail_title">Captura</string>
+    <string name="detail_id">ID</string>
+    <string name="detail_created">Creada</string>
+    <string name="detail_uploaded">Subida</string>
+    <string name="detail_attempts">Intentos</string>
+    <string name="detail_section_title">Título</string>
+    <string name="detail_section_link">Enlace</string>
+    <string name="detail_section_text">Texto</string>
+    <string name="detail_section_note">Nota</string>
+    <string name="detail_files">Archivos (%1$d)</string>
+    <string name="detail_files_removed">Los archivos se quitaron del teléfono después de la subida; la copia está en el repositorio.</string>
+    <string name="explain_pending">Espera en este teléfono; saldrá cuando haya conexión.</string>
+    <string name="explain_sending">Se está subiendo en este momento.</string>
+    <string name="explain_sent">Está en la carpeta inbox/ del repositorio. La GitHub Action la convierte en una nota.</string>
+    <string name="explain_error">No se subió. Usa \"Reintentar\" en la lista.</string>
+
+    <!-- Note screen -->
+    <string name="note_title">Nota nueva</string>
+    <string name="note_attach">Adjuntar archivo</string>
+    <string name="note_copying">Copiando adjuntos…</string>
+    <string name="note_attachments">Adjuntos (%1$d)</string>
+    <string name="note_remove">Quitar</string>
+    <string name="note_hint">Escribe lo que tienes en mente…</string>
+    <string name="attach_dialog_title">Adjuntar archivo</string>
+    <string name="attach_dialog_text">Elige imágenes y videos de la galería, o archivos PDF de tu teléfono.</string>
+    <string name="attach_gallery">Galería</string>
+    <string name="attach_pdf">Archivos PDF</string>
+
+    <!-- Share screen -->
+    <string name="share_title">Guardar en snapvault</string>
+    <string name="share_preparing">Preparando el contenido…</string>
+    <string name="share_nothing">No se encontró contenido compartido.</string>
+    <string name="share_reason_label">¿Por qué guardas esto? (opcional)</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_repo">Repositorio (dueño/repo)</string>
+    <string name="settings_branch">Rama</string>
+    <string name="settings_token">Token de acceso detallado (fine-grained)</string>
+    <string name="settings_token_hint">Se guarda cifrado con Android Keystore.</string>
+    <string name="settings_token_keep">Ya hay un token guardado. Deja el campo vacío para conservarlo.</string>
+    <string name="settings_max_mb">Tamaño máximo por archivo (MB)</string>
+    <string name="settings_test">Probar conexión</string>
+    <string name="settings_testing">Probando…</string>
+    <string name="settings_invalid_repo">Ingresa el repositorio como dueño/repo.</string>
+    <string name="settings_invalid_branch">Ese nombre de rama no es válido.</string>
+    <string name="settings_need_token">Primero ingresa un token.</string>
+    <string name="token_guide_title">¿Aún no tienes token? Créalo en 4 pasos</string>
+    <string name="token_guide_step1">Toca el botón de abajo (es posible que GitHub te pida iniciar sesión).</string>
+    <string name="token_guide_step2_any">En Repository access, elige \"Only select repositories\" y selecciona tu repositorio de snapvault.</string>
+    <string name="token_guide_step2_repo">En Repository access, elige \"Only select repositories\" y selecciona %1$s.</string>
+    <string name="token_guide_step3">En Permissions, Contents ya viene en \"Read and write\". Verifícalo.</string>
+    <string name="token_guide_step4">Toca \"Generate token\", cópialo y pégalo aquí.</string>
+    <string name="token_create_button">Crear token en GitHub</string>
+    <string name="token_create_new">Crear un token nuevo</string>
+    <string name="token_no_browser">No se encontró un navegador. Abre tú mismo github.com/settings/personal-access-tokens/new.</string>
+    <string name="how_title">Cómo funciona</string>
+    <string name="how_flow">Lo que compartes entra a la cola y se sube en segundo plano a inbox/ en tu repositorio: primero los adjuntos, luego capture.json y al final un archivo READY vacío. La GitHub Action hace el resto.</string>
+    <string name="how_limit">Límite de tamaño: %1$s por archivo (%2$d MB). Las imágenes y los videos más grandes se reducen antes de subirlos.</string>
+    <string name="how_queue">Las capturas en cola se quedan ahí hasta que las elimines.</string>
+    <string name="test_ok">Conectado a %1$s. Permiso de escritura confirmado.</string>
+    <string name="test_read_only">El repositorio existe, pero esta cuenta solo tiene permiso de lectura.</string>
+    <string name="test_unverified">Se llega al repositorio, pero no se pudo confirmar el permiso de escritura.</string>
+    <string name="test_branch_missing">El repositorio existe, pero la rama \"%1$s\" no.</string>
+    <string name="update_title">Ya está disponible snapvault %1$s</string>
+    <string name="update_app">Esta app es más antigua. Toca para abrir la página de la versión.</string>
+    <string name="update_repository">Tu repositorio es más antiguo, así que a tus notas les faltan sitios y correcciones nuevas. Toca para abrir la página de la versión.</string>
+    <string name="update_both">Esta app y tu repositorio son más antiguos. Se actualizan por separado. Toca para abrir la página de la versión.</string>
+    <string name="update_no_browser">No se encontró un navegador. Abre tú mismo github.com/bilalfarukozdemir/snapvault/releases.</string>
+    <string name="update_setting">Buscar versiones nuevas</string>
+    <string name="update_setting_hint">Consulta a GitHub una vez al día como máximo. No descarga ni instala nada.</string>
+
+    <!-- Toasts -->
+    <string name="toast_saved">Guardado y en cola para subir</string>
+    <string name="toast_note_saved">Nota guardada y en cola para subir</string>
+    <string name="toast_note_failed">No se pudo guardar la nota: %1$s</string>
+    <string name="toast_save_failed">No se pudo guardar: %1$s</string>
+    <string name="toast_send_queued">Subida en cola</string>
+    <string name="toast_settings_saved">Guardado. Se envían las capturas en cola</string>
+    <string name="toast_configure_first">Primero configura el repositorio y el token en Ajustes</string>
+    <string name="toast_content_unreadable">No se pudo leer el contenido: %1$s</string>
+
+    <!-- Attachment problems -->
+    <string name="err_pdf_too_large">El PDF supera el límite de %1$s y no se puede reducir; no se adjuntó.</string>
+    <string name="err_unsupported">Tipo de archivo no compatible; no se adjuntó.</string>
+    <string name="err_unreadable">No se pudo leer el archivo elegido; no se adjuntó.</string>
+    <string name="err_copy_failed">No se pudo copiar (%1$s): %2$s</string>
+    <string name="err_share_too_large">el archivo supera el límite de copia de %1$s</string>
+    <string name="err_provider_busy">hay demasiadas operaciones sin respuesta de la app de origen. Cierra y vuelve a abrir la app para intentarlo de nuevo.</string>
+    <string name="err_attachment_count">Una captura admite como máximo %1$d adjuntos. Elige menos archivos e inténtalo de nuevo.</string>
+    <string name="err_provider_stalled">la app que lo compartió dejó de responder; intenta compartirlo de nuevo</string>
+    <string name="err_provider_failed">la app que lo compartió no pudo entregar el archivo</string>
+    <string name="err_uri_refused">solo se acepta contenido compartido por otras apps</string>
+    <string name="err_content_mismatch">En el repositorio ya hay un archivo con el mismo nombre y contenido distinto, así que no se publicó nada: %1$s</string>
+    <string name="video_too_long">un video de %1$d s no cabe en %2$s ni con la calidad más baja (quedan: %3$d kbps, mínimo: %4$d kbps)</string>
+    <string name="video_encode_failed">falló la codificación: %1$s</string>
+    <string name="video_empty_output">el codificador generó un archivo vacío</string>
+    <string name="video_lowest_res">no cabe ni con la resolución más baja</string>
+    <string name="video_not_shrunk">no se pudo reducir hasta el límite de tamaño</string>
+
+    <!-- Upload errors -->
+    <string name="err_bad_token">GitHub rechazó el token (401). Crea un token nuevo de tipo fine-grained y pégalo en Ajustes.</string>
+    <string name="err_forbidden">El token no tiene permiso para escribir en este repositorio (403). Necesita Contents: Read and write.</string>
+    <string name="err_not_found">No se encontró el repositorio o la rama (404), o el token no tiene acceso. Revisa Ajustes.</string>
+    <string name="err_too_large">Un archivo supera el límite de tamaño y no se pudo reducir: %1$s</string>
+    <string name="err_rejected">GitHub rechazó la subida: %1$s</string>
+    <string name="err_prepare_failed">No se pudo preparar un adjunto: %1$s</string>
+    <string name="err_network">Problema de red. Se reintenta automáticamente: %1$s</string>
+    <string name="err_server">GitHub tiene problemas. Se reintenta automáticamente (%1$s)</string>
+    <string name="err_conflict">Conflicto al hacer el commit. Se reintenta automáticamente (%1$s)</string>
+    <string name="err_rate_limited">GitHub limitó las solicitudes. Se reintenta automáticamente.</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">Subida</string>
+    <string name="notif_channel_description">Muestra el avance mientras se reducen y suben las capturas.</string>
+    <string name="notif_title">snapvault está subiendo</string>
+    <string name="notif_preparing">Preparando la siguiente captura</string>
+    <string name="notif_shrinking">Reduciendo</string>
+</resources>

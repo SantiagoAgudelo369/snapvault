@@ -156,8 +156,8 @@ HTTP mocking library, so the upload order, resuming, error classification and th
 
 ## Languages
 
-UI strings are in `app/src/main/res/values/strings.xml` (English) with a Turkish translation in
-`values-tr/`.
+UI strings are in `app/src/main/res/values/strings.xml` (English) with Turkish
+(`values-tr/`) and Spanish (`values-es/`) translations.
 
 ## License
 
